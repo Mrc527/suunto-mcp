@@ -60,6 +60,15 @@ export default {
   "connect.copilotCli.step1": "Exécutez la commande. Quand Copilot vous demande de vous connecter (ou après <code>{command}</code>), un navigateur s'ouvre. {signIn}",
   "connect.geminiCli.hint": "l'agent en ligne de commande de Google",
   "connect.geminiCli.step1": "Exécutez la commande. La première fois que Gemini CLI utilise MCP for Suunto, il ouvre un navigateur. {signIn}",
+  "connect.antigravity.hint": "l'application d'agents, l'IDE et la CLI de Google",
+  "connect.antigravity.step1":
+    "Ajoutez l'extrait à <code>{file}</code>. Dans l'application Antigravity, ouvrez <strong>Customizations &gt; Installed</strong> : sous <strong>MCP Servers</strong>, <strong>Copy Config File Path</strong> indique où se trouve le fichier. Dans Antigravity IDE, cliquez sur <strong>…</strong> en haut du panneau latéral de l'agent, puis sur <strong>MCP Servers &gt; Manage MCP Servers &gt; View raw config</strong>.",
+  "connect.antigravity.step2":
+    "Application ou IDE : dans <strong>Customizations</strong>, cliquez sur <strong>Authenticate</strong> à côté de <code>{name}</code> parmi les serveurs MCP installés (s'il n'apparaît pas, cliquez sur <strong>Refresh</strong>). CLI (<code>agy</code>) : saisissez <code>{command}</code>, sélectionnez <code>{name}</code> et choisissez <strong>Authenticate</strong>. Dans le navigateur : {signIn}",
+  "connect.antigravity.step3":
+    "Copiez le code d'autorisation affiché dans le navigateur, collez-le dans <strong>Enter authorization code</strong> et cliquez sur <strong>Submit</strong> (CLI : collez-le dans le terminal et appuyez sur Entrée).",
+  "connect.antigravity.note":
+    "Ce site ne reconnaît pas encore l'adresse de retour d'Antigravity : avant de cliquer sur <strong>Autoriser</strong>, vérifiez qu'il s'agit de <code>antigravity.google</code> et cochez la case pour le confirmer.",
   "connect.windsurf.hint": "Devin Local, Devin CLI et l'ancien Cascade",
   "connect.windsurf.step1": "Exécutez les deux commandes. Devin Desktop lit les mêmes réglages. {signIn}",
   "connect.windsurf.step2": "Ancien éditeur Windsurf : dans Cascade, ouvrez le menu MCP, puis <strong>Open MCP config file</strong>, ajoutez <code>{snippet}</code> sous <code>{key}</code> et actualisez.",

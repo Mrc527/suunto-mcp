@@ -85,6 +85,16 @@ export default {
   "connect.geminiCli.hint": "Google 的命令行智能体",
   "connect.geminiCli.step1": "运行该命令。Gemini CLI 第一次使用 MCP for Suunto 时会打开浏览器。{signIn}",
 
+  "connect.antigravity.hint": "Google 的智能体应用、IDE 和 CLI",
+  "connect.antigravity.step1":
+    "将代码片段添加到 <code>{file}</code>。在 Antigravity 应用中打开 <strong>Customizations &gt; Installed</strong>：在 <strong>MCP Servers</strong> 下，<strong>Copy Config File Path</strong> 可显示该文件的位置。在 Antigravity IDE 中，点击智能体侧边栏顶部的 <strong>…</strong>，然后选择 <strong>MCP Servers &gt; Manage MCP Servers &gt; View raw config</strong>。",
+  "connect.antigravity.step2":
+    "应用或 IDE：在 <strong>Customizations</strong> 中已安装的 MCP 服务器里，点击 <code>{name}</code> 旁的 <strong>Authenticate</strong>（如果没有看到它，请点击 <strong>Refresh</strong>）。CLI（<code>agy</code>）：输入 <code>{command}</code>，选择 <code>{name}</code>，然后选择 <strong>Authenticate</strong>。在浏览器中：{signIn}",
+  "connect.antigravity.step3":
+    "复制浏览器显示的授权码，粘贴到 <strong>Enter authorization code</strong> 中，然后点击 <strong>Submit</strong>（CLI：粘贴到终端并按回车键）。",
+  "connect.antigravity.note":
+    "本站暂时无法识别 Antigravity 的回调地址：点击<strong>允许</strong>之前，请确认该地址是 <code>antigravity.google</code>，并勾选复选框确认。",
+
   "connect.windsurf.hint": "Devin Local、Devin CLI 和旧版 Cascade",
   "connect.windsurf.step1": "运行这两条命令。Devin Desktop 会读取相同的设置。{signIn}",
   "connect.windsurf.step2":
