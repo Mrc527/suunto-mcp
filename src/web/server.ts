@@ -34,6 +34,7 @@ import { homeRoutes } from "./routes-home.js";
 import { legalRoutes } from "./routes-legal.js";
 import { oauthRoutes } from "./routes-oauth.js";
 import { RequestNotices, smtpSender, smtpUrlProblem, smtpUserAddress, type NoticeSender, type NoticeTiming } from "./request-notices.js";
+import { imapSentAppender, SentCopies, sentImapUrlProblem } from "./sent-copy.js";
 import { localeMiddleware, t } from "./i18n/index.js";
 import { isEmail } from "./email.js";
 import { Cookies, LANGUAGE_COOKIE_DAYS, parseCookies, securityHeaders, sessionMiddleware } from "./session.js";
@@ -69,6 +70,10 @@ export interface WebOptions {
   smtpUrl?: string;
   /** Sender address of those e-mails (default: the SMTP user when it is an e-mail address; one of them is needed). */
   notifyFrom?: string;
+  /** The sender's IMAP account, to save a copy of each e-mail sent through smtpUrl (none: no copies). */
+  sentImapUrl?: string;
+  /** The mailbox for those copies (default: the one the IMAP server flags as \Sent). */
+  sentImapMailbox?: string;
   platform?: NodeJS.Platform;
   /** Keep-alive interval of the live activity streams (tests use a short one). */
   liveHeartbeatMs?: number;
@@ -186,6 +191,11 @@ export function webOptionsFromEnv(env: Env, cli: { host?: string; port?: number 
   const smtpUrl = readSecret(env, "SMTP_URL");
   const smtpProblem = smtpUrl ? smtpUrlProblem(smtpUrl) : undefined;
   if (smtpProblem) throw new ConfigError(smtpProblem);
+  const sentImapUrl = readSecret(env, "SENT_IMAP_URL");
+  const sentImapProblem = sentImapUrl ? sentImapUrlProblem(sentImapUrl) : undefined;
+  if (sentImapProblem) throw new ConfigError(sentImapProblem);
+  if (sentImapUrl && !smtpUrl) throw new ConfigError("SENT_IMAP_URL needs SMTP_URL: without it no e-mail is sent");
+  const sentImapMailbox = env.SENT_IMAP_MAILBOX?.trim();
   const notifyFrom = env.NOTIFY_FROM?.trim();
   // An address, or a name and an address: "MCP for Suunto <noreply@example.com>".
   const fromAddress = notifyFrom?.match(/^[^<>\r\n]*<([^<>\s]+)>$/)?.[1] ?? notifyFrom;
@@ -209,6 +219,8 @@ export function webOptionsFromEnv(env: Env, cli: { host?: string; port?: number 
     callLimits: callLimitsFromEnv(env, { perUserPerDay: WEB_DEFAULT_LIMITS.perUserPerDay, perUserPerWeek: WEB_DEFAULT_LIMITS.perUserPerWeek ?? 0 }),
     ...(smtpUrl ? { smtpUrl } : {}),
     ...(notifyFrom ? { notifyFrom } : {}),
+    ...(sentImapUrl ? { sentImapUrl } : {}),
+    ...(sentImapMailbox ? { sentImapMailbox } : {}),
     log,
   };
 }
@@ -291,7 +303,8 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
     limiter,
     limits,
   });
-  const send = opts.sendNotice ?? (opts.smtpUrl ? smtpSender(opts.smtpUrl) : undefined);
+  const sentCopies = opts.sentImapUrl ? new SentCopies(imapSentAppender(opts.sentImapUrl, opts.sentImapMailbox), opts.log) : undefined;
+  const send = opts.sendNotice ?? (opts.smtpUrl ? smtpSender(opts.smtpUrl, sentCopies && ((raw) => sentCopies.save(raw))) : undefined);
   const from = opts.notifyFrom ?? (opts.smtpUrl ? smtpUserAddress(opts.smtpUrl) : undefined);
   if (send && !from) throw new ConfigError(NO_SENDER);
   const cookies = new Cookies(publicUrl.protocol === "https:");
@@ -427,6 +440,8 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
       ctx.live.closeAll();
       // An e-mail being sent would write to the closed database.
       await ctx.notices.close();
+      // After the notices: an e-mail that just went out may still need its copy.
+      await sentCopies?.close();
       await pool.closeAll();
       db.close();
     },
