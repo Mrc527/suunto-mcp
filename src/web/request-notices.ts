@@ -25,6 +25,7 @@
  */
 
 import nodemailer from "nodemailer";
+import MailComposer from "nodemailer/lib/mail-composer";
 import { isEmail } from "./email.js";
 import { DEFAULT_LOCALE, HTML_LANG, isLocale, t, tn, type Locale } from "./i18n/index.js";
 import { CONTACT_EMAIL } from "./operator.js";
@@ -138,19 +139,19 @@ export const SMTP_TIMEOUTS = { connectionTimeout: 30_000, greetingTimeout: 30_00
  * server on the same machine. The waits are limited (SMTP_TIMEOUTS); the URL can change them
  * too (?socketTimeout=120000).
  */
-export function smtpSender(smtpUrl: string): NoticeSender {
+export function smtpSender(smtpUrl: string, saveCopy?: (raw: Buffer) => void): NoticeSender {
   return async (mail) => {
     const transport = nodemailer.createTransport({ url: smtpUrl, requireTLS: true, ...SMTP_TIMEOUTS });
     try {
-      await sendOne(transport, mail);
+      await sendOne(transport, mail, saveCopy);
     } finally {
       transport.close();
     }
   };
 }
 
-async function sendOne(transport: ReturnType<typeof nodemailer.createTransport>, mail: NoticeMail): Promise<void> {
-  await transport.sendMail({
+async function sendOne(transport: ReturnType<typeof nodemailer.createTransport>, mail: NoticeMail, saveCopy?: (raw: Buffer) => void): Promise<void> {
+  const message = {
     from: mail.from,
     to: mail.to,
     ...(mail.replyTo ? { replyTo: mail.replyTo } : {}),
@@ -160,10 +161,19 @@ async function sendOne(transport: ReturnType<typeof nodemailer.createTransport>,
     ...(mail.inline?.length ? { attachments: mail.inline.map((a) => ({ ...a, contentDisposition: "inline" as const })) } : {}),
     // Marks the e-mail as automatic, so no out-of-office reply answers it.
     headers: { "Auto-Submitted": "auto-generated" },
-    xMailer: false,
+    xMailer: false as const,
     disableFileAccess: true,
     disableUrlAccess: true,
-  });
+  };
+  if (!saveCopy) {
+    await transport.sendMail(message);
+    return;
+  }
+  // Built once, so SMTP and the Sent mailbox get the same bytes (CRLF line endings, as IMAP needs).
+  const node = new MailComposer({ ...message, newline: "windows" }).compile();
+  const raw = await node.build();
+  await transport.sendMail({ envelope: node.getEnvelope(), raw });
+  saveCopy(raw);
 }
 
 /** What went wrong, from a nodemailer error. */
