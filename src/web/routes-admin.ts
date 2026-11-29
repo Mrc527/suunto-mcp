@@ -296,7 +296,7 @@ export function adminRoutes(ctx: WebContext): Router {
       <div class="card">
         <h2>${t("admin.users.title")}</h2>
         <div class="table-wrap wide"><table>
-          <tr><th>${t("admin.users.col.email")}</th><th>${t("admin.users.col.status")}</th><th>${t("admin.users.col.suunto")}</th><th>${t("admin.users.col.lastSignIn")}</th><th>${t("admin.users.col.toolCalls")}</th><th>${t("admin.users.col.actions")}</th></tr>
+          <tr><th>${t("admin.users.col.email")}</th><th>${t("admin.users.col.status")}</th><th>${t("admin.users.col.suunto")}</th><th>${t("admin.users.col.registered")}</th><th>${t("admin.users.col.lastSignIn")}</th><th>${t("admin.users.col.toolCalls")}</th><th>${t("admin.users.col.actions")}</th></tr>
           ${users.map((u) => {
             const self = u.id === s.user.id;
             const action = (name: string, label: string, confirm?: string, danger = false) =>
@@ -312,6 +312,7 @@ export function adminRoutes(ctx: WebContext): Router {
                   : u.hasSuunto
                     ? html`<span class="badge ok">${t("admin.users.suuntoConnected")}</span>`
                     : html`<span class="badge warn">${t("admin.users.suuntoMissing")}</span>`}</td>
+              <td>${formatDate(u.createdAt)}</td>
               <td>${formatDate(u.lastLoginAt)}</td>
               <td>${activity.get(u.id) ?? 0}</td>
               <td>${self

@@ -854,6 +854,21 @@ describe("administration", () => {
     expect(mock.state.deauthorizeCalls).toBe(calls + 1);
   });
 
+  it("shows when each user registered, before the last sign-in", async () => {
+    const user = web.ctx.store.getUserByEmail("user@example.com")!;
+    const setDates = web.ctx.store.db.prepare("UPDATE users SET created_at = ?, last_login_at = ? WHERE id = ?");
+    setDates.run(Date.UTC(2024, 2, 5, 6, 7), Date.UTC(2025, 3, 8, 9, 10), user.id);
+    try {
+      const { html } = await admin.page("/admin");
+      const table = html.slice(html.indexOf("<h2>Users</h2>")).split("</table>")[0]!;
+      expect(table).toMatch(/<th>Registered<\/th><th>Last sign-in<\/th>/);
+      const row = table.split("</tr>").find((r) => r.includes("<td>user@example.com"))!;
+      expect(row).toMatch(/<td><span class="date">2024-03-05 06:07 UTC<\/span><\/td>\s*<td><span class="date">2025-04-08 09:10 UTC<\/span><\/td>/);
+    } finally {
+      setDates.run(user.createdAt, user.lastLoginAt ?? null, user.id);
+    }
+  });
+
   it("disables users, which revokes their sessions and tokens", async () => {
     const victim = new Browser();
     await victim.login("user@example.com", PASSWORD);
