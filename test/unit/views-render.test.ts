@@ -29,6 +29,9 @@ function demoHost() {
   return { service, calls, callTool };
 }
 
+// The demo data follows the calendar: on some days the listed weeks hold no swim.
+vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-21T12:00:00Z") });
+
 let root: HTMLElement;
 beforeEach(() => {
   document.body.innerHTML = "";
