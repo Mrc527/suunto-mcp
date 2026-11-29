@@ -238,6 +238,7 @@ export default {
   "admin.users.col.email": "Email",
   "admin.users.col.status": "Status",
   "admin.users.col.suunto": "Suunto",
+  "admin.users.col.registered": "Registered",
   "admin.users.col.lastSignIn": "Last sign-in",
   "admin.users.col.toolCalls": "Tool calls (7 days)",
   "admin.users.col.actions": "Actions",
