@@ -114,6 +114,21 @@ a:hover { text-decoration: underline; }
 /* Page */
 main { width: 100%; max-width: 760px; margin: 0 auto; padding: 32px 20px 24px; flex: 1; }
 main.wide { max-width: 1040px; }
+/* Admin pages: tables get the whole window; text, forms and the chart keep a readable width. */
+/* The :has() rules stand alone: a browser without it would drop a whole selector list. */
+main.full { max-width: none; }
+body:has(> main.full) .topbar-inner { max-width: none; }
+@media (min-width: 761px) {
+  main.full { padding-left: clamp(20px, 2.5vw, 40px); padding-right: clamp(20px, 2.5vw, 40px); }
+  body:has(> main.full) .topbar-inner { padding-left: clamp(20px, 2.5vw, 40px); padding-right: clamp(20px, 2.5vw, 40px); }
+}
+main.full .card > :is(form, .kv, .status-list, .flash, .copy) { max-width: 760px; }
+main.full .card > p { max-width: 75ch; }
+/* Long values must not squeeze a label into broken words. */
+main.full .kv dt { overflow-wrap: break-word; }
+/* A scrolling table would otherwise stack the row's buttons one per line. */
+main.full td .row-actions:has(> form:nth-of-type(3)) { min-width: 16rem; }
+main.full :is(.stat-row, .stats-chart-wrap) { max-width: 960px; }
 footer { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.5; padding: 28px 20px 40px; }
 footer p { margin: 2px 0; }
 footer .langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin: 0 0 16px; font-size: 13px; }
