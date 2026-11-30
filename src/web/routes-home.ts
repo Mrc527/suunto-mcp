@@ -4,6 +4,7 @@
  */
 
 import express, { type Router } from "express";
+import type { MatomoSettings } from "./analytics.js";
 import { page, type WebContext } from "./context.js";
 import { html, raw, type SafeHtml } from "./html.js";
 import { HTML_LANG, locale, t, th, type MessageKey } from "./i18n/index.js";
@@ -59,7 +60,7 @@ export function homeRoutes(ctx: WebContext): Router {
         ${examplesSection()}
         ${howSection(mode, ctx.mcpUrl.href)}
         ${privacySection()}
-        ${faqSection(!!locals(res).analytics)}
+        ${faqSection(locals(res).analytics?.matomo)}
         ${ctaSection(mode, buttons)}
       </div>`,
     );
@@ -194,7 +195,8 @@ function privacySection(): SafeHtml {
   </section>`;
 }
 
-function faqSection(analytics: boolean): SafeHtml {
+function faqSection(matomo: MatomoSettings | undefined): SafeHtml {
+  const data: MessageKey = !matomo ? "home.faq.data.a" : matomo.trackMcp ? "home.faq.data.aAnalyticsMcp" : "home.faq.data.aAnalytics";
   const qa = (q: MessageKey, a: SafeHtml | string) => html`<details><summary>${t(q)}</summary><p>${a}</p></details>`;
   return html`<section class="home-section home-faq" id="faq" aria-labelledby="home-faq-title">
     <div class="home-head">
@@ -207,7 +209,7 @@ function faqSection(analytics: boolean): SafeHtml {
       ${qa("home.faq.suuntoPassword.q", t("home.faq.suuntoPassword.a"))}
       ${qa("home.faq.changes.q", t("home.faq.changes.a"))}
       ${qa("home.faq.medical.q", t("home.faq.medical.a"))}
-      ${qa("home.faq.data.q", th(analytics ? "home.faq.data.aAnalytics" : "home.faq.data.a"))}
+      ${qa("home.faq.data.q", th(data))}
       ${qa("home.faq.apps.q", t("home.faq.apps.a"))}
       ${qa("home.faq.operator.q", t("home.faq.operator.a"))}
     </div>

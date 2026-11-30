@@ -37,7 +37,9 @@ Usage:
                                      SUUNTO_SUBSCRIPTION_KEY, and optionally SMTP_URL, NOTIFY_FROM,
                                      SENT_IMAP_URL, SENT_IMAP_MAILBOX. Web analytics of the
                                      website pages (off by default): MATOMO_SITE_ID, MATOMO_URL,
-                                     MATOMO_JS, MATOMO_PHP.
+                                     MATOMO_JS, MATOMO_PHP; MATOMO_TRACK_MCP=true (with an optional MATOMO_TOKEN for IP
+                                     addresses) also reports
+                                     the use of the MCP endpoint.
   suunto-mcp --help | --version
 
 Suunto app keys (your app in the Suunto API Zone, https://apizone.suunto.com):

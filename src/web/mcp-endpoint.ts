@@ -12,6 +12,7 @@ import { createMcpServer, createServices } from "../server.js";
 import { redactForLog, UserFacingError } from "../util/errors.js";
 import { buildSetupConfig } from "./accounts.js";
 import { mcpIcons } from "./brand.js";
+import { connectingClient } from "./mcp-analytics.js";
 import type { WebContext } from "./context.js";
 import { rateLimit } from "express-rate-limit";
 import { SCOPE } from "./oauth.js";
@@ -52,7 +53,7 @@ export function notKnownYet(timeZone: string): string {
  * user's saved time zone and units when they can be read; otherwise the AI app is told that they
  * are not known yet (never a made-up value).
  */
-function setupServer(ctx: WebContext, user: User, problem: SetupProblem): McpServer {
+function setupServer(ctx: WebContext, user: User, clientIp: unknown, problem: SetupProblem): McpServer {
   const message = setupMessage(ctx, user, problem);
   const stored = problem.kind === "unusable" ? undefined : ctx.store.getSuuntoSettings(user.id);
   // Nothing is ever read from the placeholder store: the guard below stops every call before it runs.
@@ -64,6 +65,7 @@ function setupServer(ctx: WebContext, user: User, problem: SetupProblem): McpSer
     beforeToolCall: () => {
       throw new UserFacingError(message);
     },
+    onToolCall: (tool, ok, ms) => ctx.mcpAnalytics?.toolCall(user, tool, ok, ms, clientIp),
     extraInstructions: stored ? message : `${message}\n${notKnownYet(config.timeZone)}`,
   });
 }
@@ -97,7 +99,7 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined): McpServer {
     // during outages. The user's Suunto session decides (it tries again after a cool-down) and
     // answers "Your Suunto connection expired. Connect Suunto again at <url>/account."
     const userCtx = ctx.pool.get(user);
-    if (!userCtx) return setupServer(ctx, user, ctx.suuntoKeys ? { kind: "not_connected" } : { kind: "not_configured" });
+    if (!userCtx) return setupServer(ctx, user, auth.extra?.clientIp, ctx.suuntoKeys ? { kind: "not_connected" } : { kind: "not_configured" });
     const accountUrl = `${issuerOf(ctx.publicUrl)}/account`;
     // Running tool calls, so a shutdown waits a moment for them (a token refresh saves its tokens).
     const running: (() => void)[] = [];
@@ -111,6 +113,7 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined): McpServer {
         } catch {
           // Activity logging must never break a tool call.
         }
+        ctx.mcpAnalytics?.toolCall(user, tool, ok, ms, auth.extra?.clientIp);
       },
       extraInstructions: user.demo
         ? `${DEMO_NOTICE}\nAccount settings (read-only switch) are managed at ${accountUrl}.`
@@ -119,7 +122,7 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined): McpServer {
       ...(user.demo ? { accountInfo: { demo_account: DEMO_NOTICE } } : {}),
     });
   } catch (error) {
-    return setupServer(ctx, user, { kind: "unusable", detail: (error as Error).message });
+    return setupServer(ctx, user, auth.extra?.clientIp, { kind: "unusable", detail: (error as Error).message });
   }
 }
 
@@ -159,6 +162,8 @@ export function mcpRoutes(ctx: WebContext): Router {
       res.status(400).json({ jsonrpc: "2.0", error: { code: -32600, message: `At most ${MAX_BATCH} messages per request` }, id: null });
       return;
     }
+    // The server factory gets only the token's data: hand it the address as TRUST_PROXY reads it.
+    if (ctx.mcpAnalytics) req.auth = { ...req.auth!, extra: { ...req.auth!.extra, clientIp: req.ip } };
     const auth = req.auth!;
     const userId = String(auth.extra?.userId ?? "");
     const user = ctx.store.getUser(userId);
@@ -168,6 +173,8 @@ export function mcpRoutes(ctx: WebContext): Router {
     }
     try {
       await mcp.post(req, res, req.body);
+      const client = res.statusCode < 400 ? connectingClient(req.body) : undefined;
+      if (client) ctx.mcpAnalytics?.connect(user, client.name, req.ip);
     } catch (error) {
       ctx.log(`MCP request failed: ${redactForLog((error as Error).message, [])}`);
       if (!res.headersSent) res.status(500).json({ jsonrpc: "2.0", error: { code: -32603, message: "Internal error" }, id: null });

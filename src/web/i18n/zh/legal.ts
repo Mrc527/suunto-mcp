@@ -33,6 +33,7 @@ export default {
   "legal.privacy.data.activity": "<strong>活动日志。</strong>对于 AI 应用执行的每项操作（一次工具调用，例如 <code>suunto_list_workouts</code>），我们会记录时间、应用、工具、耗时以及是否成功。我们不会记录读取或写入的内容：不记录运动记录、心率、睡眠、位置、路线或兴趣点。你可以在“已连接的应用”页面查看最新的记录，我们则使用该日志来查找错误和滥用行为。管理员还可以看到根据该日志得出的统计数据，既有每个账户的，也有总体的：执行了多少项操作、使用了哪些工具和应用，以及有多少项失败。我们还会统计为你的账户发送给 Suunto 的请求，只记录每次请求的时间，用于执行每个用户的调用限制。这些统计会在 8 天后删除。",
   "legal.privacy.data.sessions": "<strong>浏览器会话。</strong>当你登录时，你的浏览器会在 Cookie 中获得一个随机会话代码。我们只存储它的哈希值，以及它的创建时间和过期时间。",
   "legal.privacy.data.ip": "<strong>IP 地址。</strong>与所有网站一样，服务器可以看到每个请求的 IP 地址。{app} 仅将其保存在内存中，最多保存一天，用于限制重复尝试，例如过多的登录尝试。它不会将 IP 地址保存到数据库或日志中。",
+  "legal.privacy.data.ipMcp": "<strong>IP 地址。</strong>与所有网站一样，服务器可以看到每个请求的 IP 地址。{app} 仅将其保存在内存中，最多保存一天，用于限制重复尝试，例如过多的登录尝试。它不会将 IP 地址保存到数据库或日志中。对于来自 AI 应用的请求，服务器还会将该地址发送给 Matomo（见<a href=\"#analytics\">网站分析</a>）。",
   "legal.privacy.data.log": "<strong>服务器日志。</strong>服务器会为登录失败、新建账户或出错等事件写入简短的技术日志。日志不包含密码、令牌、IP 地址，也不包含你的 Suunto 数据的内容。但当某项操作失败时，错误信息可能包含一些简短的详细信息，例如被 Suunto 拒绝的某个值。",
 
   "legal.privacy.content.title": "你的运动记录和健康数据不会被存储",
@@ -45,6 +46,7 @@ export default {
   "legal.privacy.bases.health": "<strong>你的明确同意</strong>（GDPR 第 9 条第 2 款 a 项），适用于心率、睡眠和恢复等健康数据：当你连接 Suunto 账户并向 AI 应用询问这些数据时，即表示你给予了同意。你可以随时通过移除 Suunto 连接来撤回同意。",
   "legal.privacy.bases.interest": "<strong>正当利益</strong>（GDPR 第 6 条第 1 款 f 项）：保障服务的安全和正常运行，包括限制重复尝试、服务器日志、备份以及防范滥用。",
   "legal.privacy.bases.analytics": "<strong>正当利益</strong>（GDPR 第 6(1)(f) 条）：统计访问量并了解本网站页面的使用情况（见<a href=\"#analytics\">网站分析</a>）。",
+  "legal.privacy.bases.analyticsMcp": "<strong>正当利益</strong>（GDPR 第 6(1)(f) 条）：统计访问量，并了解本网站页面以及通过 AI 应用使用本服务的情况（见<a href=\"#analytics\">网站分析</a>）。",
   "legal.privacy.bases.law": "<strong>法律义务</strong>（GDPR 第 6 条第 1 款 c 项）：当法律要求我们保留或提供数据时。",
 
   "legal.privacy.retention.title": "我们保留数据的时间",
@@ -98,7 +100,11 @@ export default {
 
   "legal.privacy.analytics.title": "网站分析",
   "legal.privacy.analytics.text": "我们使用由运营者托管在 <code>{host}</code> 的 Matomo，以了解本网站页面的使用情况。在你批准 AI 应用时，以及在回应表单提交的页面上，不会使用它。对于被统计的页面，Matomo 会收到：页面地址（不含问号或 # 之后的任何内容）、页面标题、你来自的其他网站页面的地址（同样不含上述部分；若来自本网站则不发送）、对下载和指向其他网站链接的点击、时间、页面载入速度、你的浏览器、操作系统、设备类型、屏幕尺寸和语言，以及你的 IP 地址。Matomo 是完整保存、缩短后保存还是不保存 IP 地址，以及这些数据保留多久，取决于运营者对 Matomo 的设置。",
+  "legal.privacy.analytics.textMcp": "我们使用由运营者托管在 <code>{host}</code> 的 Matomo，以了解本网站页面的使用情况。你批准 AI 应用的页面，以及回应表单提交的页面，不会被统计。对于被统计的页面，Matomo 会收到：页面地址（不含问号或 # 之后的任何内容）、页面标题、你来自的其他网站页面的地址（同样不含上述部分；若来自本网站则不发送）、对下载和指向其他网站链接的点击、时间、页面载入速度、你的浏览器、操作系统、设备类型、屏幕尺寸和语言，以及你的 IP 地址。Matomo 是完整保存、缩短后保存还是不保存 IP 地址，以及这些数据保留多久，取决于运营者对 Matomo 的设置。",
   "legal.privacy.analytics.cookies": "Matomo 会为本网站设置自己的 Cookie，页面上的脚本可以读取它们。默认包括 <code>_pk_id</code>（随机的访客编号，13 个月）、<code>_pk_ses</code>（本次访问，30 分钟），如果你来自其他网站，还有 <code>_pk_ref</code>（来自哪个网站，6 个月）；每个名称末尾带有代表本网站的代码。Matomo 也可以设置为不使用任何 Cookie。",
+  "legal.privacy.analytics.mcp": "<strong>通过 AI 应用的使用。</strong>Matomo 还会统计通过 AI 应用使用 {app} 的情况。这些事件由本服务器自行发送，且不会为此设置任何 Cookie。对于 AI 应用的每一次操作（一次工具调用），Matomo 会收到工具名称、是否成功、耗时和时间。当 AI 应用开始使用本服务时，Matomo 会收到该应用自称的名称和时间。每个事件都带有本服务的同一个固定地址，以及一个代表你账户、看似随机的编号。服务器使用密钥计算该编号：它不包含你的电子邮件地址或账户标识，但借助该密钥可以将其与你的账户对应起来。Matomo 不会收到应用请求的内容或得到的回答，也不会收到错误消息。演示账户不计入统计。在此删除账户不会从 Matomo 中删除这些事件；Matomo 保留它们多久取决于运营者的设置。",
+  "legal.privacy.analytics.mcpNoIp": "对于这些事件，Matomo 不会收到你或该应用的 IP 地址：它看到的是本服务器的 IP 地址。",
+  "legal.privacy.analytics.mcpIp": "Matomo 还会随每个事件收到 AI 应用请求所来自的 IP 地址。对于从其提供商服务器连接的托管 AI 应用，这是提供商的地址；对于从你自己的设备连接的应用，这就是你的 IP 地址。Matomo 可以据此推测位置。Matomo 是完整保存、缩短后保存还是不保存 IP 地址，取决于运营者对 Matomo 的设置。",
 
   "legal.privacy.children.title": "儿童",
   "legal.privacy.children.text": "{app} 不面向儿童。你必须年满 16 周岁才能使用。如果你认为有儿童创建了账户，请联系我们，我们会将其删除。",

@@ -80,6 +80,8 @@ export function legalRoutes(ctx: WebContext): Router {
     const cookie = (name: string) => html`<code>${name}</code>`;
     // With web analytics on, the texts that say there is none give way to ones that describe it.
     const matomo = locals(res).analytics?.matomo;
+    const mcp = matomo?.trackMcp === true;
+    const sendsIp = mcp && matomo?.token !== undefined;
 
     const sections: Section[] = [
       { id: "controller", title: "legal.privacy.controller.title", body: html`${p("legal.privacy.controller.text")}${p("legal.privacy.controller.contact")}` },
@@ -94,7 +96,7 @@ export function legalRoutes(ctx: WebContext): Router {
           "legal.privacy.data.apps",
           "legal.privacy.data.activity",
           "legal.privacy.data.sessions",
-          "legal.privacy.data.ip",
+          sendsIp ? "legal.privacy.data.ipMcp" : "legal.privacy.data.ip",
           "legal.privacy.data.log",
         )}`,
       },
@@ -102,7 +104,7 @@ export function legalRoutes(ctx: WebContext): Router {
       {
         id: "legal-bases",
         title: "legal.privacy.bases.title",
-        body: html`${p("legal.privacy.bases.lead")}${ul("legal.privacy.bases.contract", "legal.privacy.bases.health", "legal.privacy.bases.interest", ...(matomo ? ["legal.privacy.bases.analytics" as const] : []), "legal.privacy.bases.law")}`,
+        body: html`${p("legal.privacy.bases.lead")}${ul("legal.privacy.bases.contract", "legal.privacy.bases.health", "legal.privacy.bases.interest", ...(matomo ? [mcp ? ("legal.privacy.bases.analyticsMcp" as const) : ("legal.privacy.bases.analytics" as const)] : []), "legal.privacy.bases.law")}`,
       },
       {
         id: "retention",
@@ -167,7 +169,7 @@ export function legalRoutes(ctx: WebContext): Router {
             {
               id: "analytics",
               title: "legal.privacy.analytics.title" as const,
-              body: html`${p("legal.privacy.analytics.text", { host: new URL(matomo.url).host })}${p("legal.privacy.analytics.cookies")}`,
+              body: html`${p(mcp ? "legal.privacy.analytics.textMcp" : "legal.privacy.analytics.text", { host: new URL(matomo.url).host })}${p("legal.privacy.analytics.cookies")}${mcp ? html`${p("legal.privacy.analytics.mcp")}${p(sendsIp ? "legal.privacy.analytics.mcpIp" : "legal.privacy.analytics.mcpNoIp")}` : ""}`,
             },
           ]
         : []),

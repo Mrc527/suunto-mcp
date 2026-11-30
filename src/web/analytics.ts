@@ -1,5 +1,6 @@
 /**
- * Optional Matomo web analytics on the website pages. Off unless MATOMO_SITE_ID is set.
+ * Optional Matomo web analytics on the website pages. Off unless MATOMO_SITE_ID is set. The MCP
+ * endpoint is counted separately (mcp-analytics.ts).
  *
  * Tracking is opt-in per page (`track` of page()): only pages that name a fixed path get the
  * script and the wider content security policy.
@@ -9,6 +10,7 @@ import { createHash } from "node:crypto";
 import type { Response } from "express";
 import { envValue } from "../config.js";
 import { ConfigError } from "../util/errors.js";
+import { parseBool } from "../util/text.js";
 
 export interface MatomoSettings {
   /** The tracker base URL, ending in a slash. */
@@ -17,6 +19,10 @@ export interface MatomoSettings {
   /** The tracker script and the endpoint of the hits, as file names under `url`. */
   js: string;
   php: string;
+  /** MATOMO_TRACK_MCP: the server also reports the use of the MCP endpoint. */
+  trackMcp?: true;
+  /** MATOMO_TOKEN, a secret: only with it do the MCP events carry the caller's IP address. */
+  token?: string;
 }
 
 function fileName(env: Record<string, string | undefined>, name: string, fallback: string): string {
@@ -27,8 +33,26 @@ function fileName(env: Record<string, string | undefined>, name: string, fallbac
   return value;
 }
 
-/** MATOMO_SITE_ID, MATOMO_URL, MATOMO_JS and MATOMO_PHP; undefined (tracking off) without a site id. */
-export function matomoFromEnv(env: Record<string, string | undefined>): MatomoSettings | undefined {
+function trackMcpFromEnv(env: Record<string, string | undefined>): boolean {
+  try {
+    return parseBool(env.MATOMO_TRACK_MCP, false);
+  } catch {
+    throw new ConfigError(`MATOMO_TRACK_MCP must be true or false, got "${envValue(env, "MATOMO_TRACK_MCP")}"`);
+  }
+}
+
+function mcpToken(token: string | undefined): string | undefined {
+  // The value itself is not repeated: it is a secret.
+  if (token && !/^[0-9a-f]{32}$/i.test(token)) throw new ConfigError("MATOMO_TOKEN must be a Matomo token_auth: 32 hexadecimal characters");
+  return token;
+}
+
+/**
+ * MATOMO_SITE_ID, MATOMO_URL, MATOMO_JS, MATOMO_PHP, MATOMO_TRACK_MCP and MATOMO_TOKEN; undefined (all
+ * tracking off) without a site id.
+ */
+export function matomoFromEnv(env: Record<string, string | undefined>, readToken: () => string | undefined = () => envValue(env, "MATOMO_TOKEN")): MatomoSettings | undefined {
+  const trackMcp = trackMcpFromEnv(env);
   const siteId = envValue(env, "MATOMO_SITE_ID");
   if (!siteId) return undefined;
   if (!/^[1-9]\d*$/.test(siteId)) throw new ConfigError(`MATOMO_SITE_ID must be a positive whole number, got "${siteId}"`);
@@ -45,11 +69,14 @@ export function matomoFromEnv(env: Record<string, string | undefined>): MatomoSe
     // The value itself is not repeated: it could hold a password.
     throw new ConfigError("MATOMO_URL must be an https URL with a host name, without user name, query or fragment");
   }
+  const token = trackMcp ? mcpToken(readToken()) : undefined;
   return {
     url: `${url.origin}${url.pathname.replace(/\/*$/, "/")}`,
     siteId,
     js: fileName(env, "MATOMO_JS", "matomo.js"),
     php: fileName(env, "MATOMO_PHP", "matomo.php"),
+    ...(trackMcp ? { trackMcp } : {}),
+    ...(token ? { token } : {}),
   };
 }
 

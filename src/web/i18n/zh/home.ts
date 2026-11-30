@@ -89,6 +89,7 @@ export default {
   "home.faq.data.q": "本网站会存储我的哪些信息？",
   "home.faq.data.a": "只存储运行所需的信息：你的电子邮件地址、密码的哈希值、你的 Suunto 用户名、加密的 Suunto 令牌，以及记录使用了哪些工具和使用时间的日志。你的运动记录和健康数据会在 AI 应用请求时从 Suunto 获取，不会被存储。详细信息请参阅<a href=\"/privacy\">隐私政策</a>。",
   "home.faq.data.aAnalytics": "除网站页面的访问统计（见隐私政策）外，只存储运行所需的信息：你的电子邮件地址、密码的哈希值、你的 Suunto 用户名、加密的 Suunto 令牌，以及记录使用了哪些工具和使用时间的日志。你的运动记录和健康数据会在 AI 应用请求时从 Suunto 获取，不会被存储。详细信息请参阅<a href=\"/privacy\">隐私政策</a>。",
+  "home.faq.data.aAnalyticsMcp": "除网站页面访问和通过 AI 应用使用本服务的统计（见隐私政策）外，只存储运行所需的信息：你的电子邮件地址、密码的哈希值、你的 Suunto 用户名、加密的 Suunto 令牌，以及记录使用了哪些工具和使用时间的日志。你的运动记录和健康数据会在 AI 应用请求时从 Suunto 获取，不会被存储。详细信息请参阅<a href=\"/privacy\">隐私政策</a>。",
   "home.faq.apps.q": "支持哪些 AI 应用？",
   "home.faq.apps.a": "任何支持通过登录（OAuth）连接远程 MCP 服务器的应用，例如 Claude、ChatGPT、Gemini、Codex、Cursor、VS Code、Le Chat 和 Perplexity。有些应用仅在特定套餐或特定国家或地区提供自定义连接器，或者需要先打开开发者设置。你的账户页面为每个应用提供分步帮助。",
   "home.faq.operator.q": "此服务器由谁运营？",
