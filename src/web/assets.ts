@@ -153,6 +153,9 @@ p { margin: 8px 0; }
 main :is(p, li, label, h1, h2, h3, dt, dd, td, .hint, .flash) { overflow-wrap: anywhere; }
 h2 > *, .status-list li > * { min-width: 0; }
 .date { white-space: nowrap; }
+/* A title tooltip needs a mouse: show the exact date under a focused one. */
+time.date:focus::after { content: " (" attr(title) ")"; }
+td > time.date:focus::after, .kv dd time.date:focus::after { content: attr(title); display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 .center { text-align: center; }
 .page-title { margin: 0 0 22px; }
 .page-title h1 { margin-bottom: 4px; }
@@ -475,12 +478,36 @@ document.addEventListener("click", function (e) {
     if (text !== undefined) node.textContent = text;
     return node;
   }
+  // The thresholds of relativeTime() in html.ts.
+  function ago(ms) {
+    var now = Date.now(), lang = document.documentElement.lang || "en";
+    var seconds = Math.abs(ms - now) / 1000;
+    if (seconds < 45) return new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(0, "second");
+    function format(n, unit) { return new Intl.RelativeTimeFormat(lang, { numeric: "always" }).format(ms < now ? -n : n, unit); }
+    var minutes = Math.round(seconds / 60);
+    if (minutes < 60) return format(minutes, "minute");
+    var hours = Math.round(seconds / 3600);
+    if (hours < 24) return format(hours, "hour");
+    var days = Math.round(seconds / 86400);
+    if (days < 7) return format(days, "day");
+    if (days < 30) return format(Math.round(days / 7), "week");
+    var months = Math.round(days / 30.44);
+    if (months < 12) return format(months, "month");
+    return format(Math.round(days / 365.25), "year");
+  }
+  function stamp(ms) {
+    var node = el("time", "date", ago(ms));
+    node.setAttribute("datetime", new Date(ms).toISOString());
+    node.title = when(ms);
+    node.tabIndex = 0;
+    return node;
+  }
   function add(ev) {
     if (!ev || typeof ev.id !== "number" || ev.id <= lastId) return;
     lastId = ev.id;
     var tr = el("tr", "new");
     tr.setAttribute("data-id", String(ev.id));
-    var t1 = el("td"); t1.appendChild(el("span", "date", when(ev.at)));
+    var t1 = el("td"); t1.appendChild(stamp(ev.at));
     var t2 = el("td"); t2.appendChild(el("code", "", String(ev.tool)));
     var t3 = el("td");
     t3.appendChild(el("span", "badge " + (ev.ok ? "ok" : "bad"), ev.ok ? T("ok", "ok") : T("error", "error")));
