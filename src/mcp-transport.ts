@@ -1,11 +1,21 @@
 /**
- * Serving MCP over Node HTTP with the SDK's handler, behind the checks the SDK does not make.
+ * Serving MCP over Node HTTP with the SDK's handler, behind the checks the SDK does not make; and
+ * the tool argument size limit, with a report of the calls the SDK refuses for it.
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { toNodeHandler } from "@modelcontextprotocol/node";
-import { createMcpHandler, type AuthInfo, type McpHttpHandler, type McpServerFactory } from "@modelcontextprotocol/server";
+import { createMcpHandler, type AuthInfo, type McpHttpHandler, type McpServer, type McpServerFactory } from "@modelcontextprotocol/server";
 import { redactForLog } from "./util/errors.js";
+
+/** Largest number of array elements plus object members in one tool call's arguments. */
+export const MAX_TOOL_INPUT_ELEMENTS = 10_000;
+
+/** Why arguments over that limit are refused (the SDK's words). */
+export const TOO_MANY_ELEMENTS = `arguments contain more than the maximum of ${MAX_TOOL_INPUT_ELEMENTS} elements`;
+
+/** Told the tool name and the refusal text of each tool call the SDK refuses for its size. */
+export type RefusalListener = (tool: string, message: string) => void;
 
 type JsonObject = Record<string, unknown>;
 
@@ -15,6 +25,66 @@ function isObject(value: unknown): value is JsonObject {
 
 function isRequestId(value: unknown): value is string | number {
   return typeof value === "string" || typeof value === "number";
+}
+
+/** Array elements plus object members in a value, at any depth, as the SDK counts them; stops once past max. */
+export function countInputElements(value: unknown, max: number): number {
+  let count = 0;
+  const stack: unknown[] = [value];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (node === null || typeof node !== "object") continue;
+    if (Array.isArray(node)) {
+      for (const child of node) {
+        if (++count > max) return count;
+        if (child !== null && typeof child === "object") stack.push(child);
+      }
+      continue;
+    }
+    // for...in, not Object.values: no list of all the fields is built before the count stops.
+    for (const key in node) {
+      if (!Object.hasOwn(node, key)) continue;
+      if (++count > max) return count;
+      const child = (node as JsonObject)[key];
+      if (child !== null && typeof child === "object") stack.push(child);
+    }
+  }
+  return count;
+}
+
+/** The tool a tools/call request names when its arguments are over the limit, or undefined. */
+function oversizedToolCall(message: unknown): string | undefined {
+  if (!isObject(message) || message.method !== "tools/call" || !isRequestId(message.id) || !isObject(message.params)) return undefined;
+  const { name, arguments: args } = message.params;
+  // The SDK refuses any other name or arguments for their form, before it counts.
+  if (typeof name !== "string" || !isObject(args)) return undefined;
+  // The SDK counts the arguments as zod read them, without a "__proto__" key at the top. A list of
+  // the other values counts the same as the object without that key.
+  const counted = Object.hasOwn(args, "__proto__") ? Object.keys(args).flatMap((key) => (key === "__proto__" ? [] : [args[key]])) : args;
+  return countInputElements(counted, MAX_TOOL_INPUT_ELEMENTS) > MAX_TOOL_INPUT_ELEMENTS ? name : undefined;
+}
+
+/**
+ * Tells listener about each tool call to this server with more than MAX_TOOL_INPUT_ELEMENTS
+ * argument elements (the server's maxToolInputElements). The SDK refuses those before the tool's
+ * arguments check runs, so the server would never see them. Every transport the SDK connects a
+ * server to (stdio, HTTP, in memory) hands its messages to onmessage, which is watched here.
+ */
+export function onRefusedToolCall(server: McpServer, listener: RefusalListener): void {
+  const connect = server.connect.bind(server);
+  server.connect = async (transport) => {
+    await connect(transport);
+    const deliver = transport.onmessage;
+    transport.onmessage = (message, extra) => {
+      try {
+        const tool = oversizedToolCall(message);
+        if (tool !== undefined) listener(tool, `Invalid arguments for tool ${tool}: ${TOO_MANY_ELEMENTS}`);
+      } catch {
+        // A failing listener (the activity log, say) must not keep the message from the server.
+      }
+      deliver?.(message, extra);
+    };
+  };
 }
 
 export interface NodeMcpHandler {

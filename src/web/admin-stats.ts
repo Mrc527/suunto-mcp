@@ -15,7 +15,7 @@ import type { Request, Response } from "express";
 import { page, type WebContext } from "./context.js";
 import { formatDate, html, type SafeHtml } from "./html.js";
 import { HTML_LANG, locale, t, tn } from "./i18n/index.js";
-import { classifyReturn, displayName } from "./known-apps.js";
+import { identifyApp } from "./known-apps.js";
 import type { UsageStats } from "./store.js";
 
 /** The periods offered, in days. The activity log keeps 90 days. */
@@ -172,13 +172,10 @@ function rankBar(value: number, max: number): SafeHtml {
 function appLabel(info: { name?: string; redirectUris: string[] } | undefined, missing: boolean): { key: string; name: string; verified: boolean } {
   if (missing) return { key: "\u0000none", name: t("admin.stats.apps.unknown"), verified: true };
   if (!info) return { key: "\u0000removed", name: t("admin.stats.apps.removed"), verified: true };
-  const targets = info.redirectUris.map((uri) => classifyReturn(uri, info.name));
-  const known = targets[0]?.kind === "known" ? targets[0].app : undefined;
-  if (known && targets.every((target) => target.kind === "known" && target.app === known)) return { key: `known:${known}`, name: known, verified: true };
-  const name = info.name ? displayName(info.name) : "";
-  if (name) return { key: `named:${name}`, name, verified: false };
-  const host = targets[0]?.host;
-  return host ? { key: `host:${host}`, name: host, verified: false } : { key: "\u0000none", name: t("admin.stats.apps.unknown"), verified: true };
+  const app = identifyApp(info);
+  if (app.known) return { key: `known:${app.known}`, name: app.known, verified: true };
+  if (app.name) return { key: `named:${app.name}`, name: app.name, verified: false };
+  return app.host ? { key: `host:${app.host}`, name: app.host, verified: false } : { key: "\u0000none", name: t("admin.stats.apps.unknown"), verified: true };
 }
 
 export function renderStats(ctx: WebContext, req: Request, res: Response): void {

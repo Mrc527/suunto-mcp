@@ -1,18 +1,21 @@
 /**
- * src/mcp-transport.ts in front of the SDK's HTTP handler, and the stdio process. Invented data
- * only; Suunto is never contacted (demo store, or a closed local port).
+ * src/mcp-transport.ts in front of the SDK's HTTP handler, the report of tool calls the SDK
+ * refuses for their size, and the stdio process. Invented data only; Suunto is never contacted
+ * (demo store, or a closed local port).
  */
 import { spawn } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { PassThrough } from "node:stream";
+import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../src/config.js";
 import { DemoActivityStore } from "../../src/demo/activity.js";
 import { MAX_REQUEST_BODY_BYTES } from "../../src/http.js";
 import type { McpServerFactory } from "@modelcontextprotocol/server";
-import { createNodeMcpHandler, handleMcpPost, readBody, refusal, splitCancels } from "../../src/mcp-transport.js";
-import { createMcpServer, createServices, MAX_TOOL_INPUT_ELEMENTS } from "../../src/server.js";
-import { messagesOf } from "../helpers/mcp-client.js";
+import { countInputElements, createNodeMcpHandler, handleMcpPost, MAX_TOOL_INPUT_ELEMENTS, onRefusedToolCall, readBody, refusal, splitCancels } from "../../src/mcp-transport.js";
+import { createMcpServer, createServices, type McpServerHooks } from "../../src/server.js";
+import { connectClient, messagesOf } from "../helpers/mcp-client.js";
 
 const INIT = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } };
 const META = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": { name: "t", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} };
@@ -25,12 +28,58 @@ const ENV = {
   SUUNTO_TIMEZONE: "Europe/Zurich",
 };
 const cancel = (requestId: unknown) => ({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId } });
+const tooMany = () => Array.from({ length: MAX_TOOL_INPUT_ELEMENTS + 1 }, () => "x");
+const TOO_MANY_TEXT = (tool: string) => `Invalid arguments for tool ${tool}: arguments contain more than the maximum of 10000 elements`;
 
-function demoFactory(extra: Record<string, string> = {}) {
+function demoFactory(extra: Record<string, string> = {}, log: (m: string) => void = () => {}, hooks: McpServerHooks = {}) {
   const config = loadConfig({ ...ENV, ...extra });
   const services = createServices(config, { demo: new DemoActivityStore() });
-  return () => createMcpServer(config, services, () => {});
+  return () => createMcpServer(config, services, log, hooks);
 }
+
+/** The SDK's stdio entry over in-memory streams: write lines, read the JSON lines it writes. */
+function stdioSession(factory: McpServerFactory) {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const lines: string[] = [];
+  let buffered = "";
+  output.on("data", (chunk: Buffer) => {
+    buffered += chunk.toString("utf8");
+    let nl: number;
+    while ((nl = buffered.indexOf("\n")) >= 0) {
+      lines.push(buffered.slice(0, nl));
+      buffered = buffered.slice(nl + 1);
+    }
+  });
+  const handle = serveStdio(factory, { transport: new StdioServerTransport(input, output) });
+  return {
+    send: (message: unknown) => input.write(`${typeof message === "string" ? message : JSON.stringify(message)}\n`),
+    close: () => handle.close(),
+    messages: () => lines.map((l) => JSON.parse(l) as Record<string, unknown>),
+    /** Waits until n lines were written. */
+    async waitFor(n: number) {
+      for (let i = 0; i < 400 && lines.length < n; i++) await new Promise((r) => setTimeout(r, 5));
+      expect(lines.length).toBeGreaterThanOrEqual(n);
+    },
+  };
+}
+
+describe("countInputElements", () => {
+  it("counts array elements and object members at every depth", () => {
+    expect(countInputElements(undefined, 100)).toBe(0);
+    expect(countInputElements("text", 100)).toBe(0);
+    expect(countInputElements({}, 100)).toBe(0);
+    expect(countInputElements({ a: 1, b: "x" }, 100)).toBe(2);
+    expect(countInputElements([1, 2, 3], 100)).toBe(3);
+    // 2 members, the array's 2 elements, the inner object's 1 member.
+    expect(countInputElements({ a: [1, { b: null }], c: true }, 100)).toBe(5);
+  });
+
+  it("stops counting once past the maximum", () => {
+    expect(countInputElements(Array.from({ length: 1_000_000 }, () => 0), 10)).toBe(11);
+    expect(countInputElements({ a: { b: { c: { d: [1, 2, 3] } } } }, 4)).toBe(5);
+  });
+});
 
 describe("refusal", () => {
   it("answers Method not found to a listen request, nothing to a listen notification, and lets the rest through", () => {
@@ -51,6 +100,152 @@ describe("splitCancels", () => {
     // A request (with an id) that names the cancel method is not a cancel.
     const asRequest = { jsonrpc: "2.0", id: 5, method: "notifications/cancelled", params: { requestId: 2 } };
     expect(splitCancels([ping, asRequest])).toEqual([ping, asRequest]);
+  });
+});
+
+describe("tool calls the SDK refuses for their size", () => {
+  it("are told to the listener with the SDK's own text, and nothing else is", async () => {
+    const told: Array<[string, string]> = [];
+    const server = demoFactory()();
+    onRefusedToolCall(server, (tool, message) => told.push([tool, message]));
+    const client = await connectClient(server);
+    const res = await client.callTool({ name: "suunto_list_workouts", arguments: { sport: tooMany() } });
+    expect(res).toMatchObject({ isError: true, content: [{ text: TOO_MANY_TEXT("suunto_list_workouts") }] });
+    // At the limit, and refusals for another reason: not told.
+    await client.callTool({ name: "suunto_list_workouts", arguments: { sport: Array(MAX_TOOL_INPUT_ELEMENTS - 1).fill("x") } });
+    await client.callTool({ name: "suunto_list_workouts", arguments: { typo: true } });
+    expect(told).toEqual([["suunto_list_workouts", TOO_MANY_TEXT("suunto_list_workouts")]]);
+    await client.close();
+  });
+
+  it("are counted and logged like any failed call, with the app's name, over stdio", async () => {
+    const logs: string[] = [];
+    const calls: Array<[string, boolean]> = [];
+    const s = stdioSession(demoFactory({}, (m) => logs.push(m), { onToolCall: (tool, ok) => calls.push([tool, ok]), caller: () => "Claude" }));
+    s.send(INIT);
+    s.send({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "suunto_list_workouts", arguments: { sport: tooMany() } } });
+    await s.waitFor(2);
+    expect(s.messages()[1]).toMatchObject({ id: 2, result: { isError: true, content: [{ text: expect.stringMatching(/maximum of 10000 elements/) }] } });
+    expect(calls).toEqual([["suunto_list_workouts", false]]);
+    expect(logs).toEqual([`Tool suunto_list_workouts failed (app: Claude): ${TOO_MANY_TEXT("suunto_list_workouts")}`]);
+    await s.close();
+  });
+
+  it("are counted over HTTP, each call of a batch and on the 2026-07-28 protocol, also for tools that open a view", async () => {
+    const calls: Array<[string, boolean]> = [];
+    const mcp = createNodeMcpHandler(demoFactory({}, () => {}, { onToolCall: (tool, ok) => calls.push([tool, ok]) }), () => {});
+    const http = createServer(async (req, res) => mcp.post(req, res, JSON.parse((await readBody(req, MAX_REQUEST_BODY_BYTES))!)));
+    await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
+    const url = `http://127.0.0.1:${(http.address() as AddressInfo).port}/mcp`;
+    const post = (body: unknown, headers: Record<string, string> = {}) =>
+      fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers }, body: JSON.stringify(body) });
+    try {
+      const batch = await post(
+        [
+          { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "suunto_list_workouts", arguments: { sport: tooMany() } } },
+          { jsonrpc: "2.0", id: 2, method: "ping" },
+          { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "suunto_daily_activity", arguments: { list: tooMany() } } },
+        ],
+        { "mcp-protocol-version": "2025-06-18" },
+      );
+      expect(((await messagesOf(batch)).flat() as Array<{ id: number }>).map((m) => m.id).sort()).toEqual([1, 2, 3]);
+      const modern = await post(
+        { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "suunto_sleep", arguments: { from: tooMany() }, _meta: META } },
+        { "mcp-protocol-version": "2026-07-28", "mcp-method": "tools/call", "mcp-name": "suunto_sleep" },
+      );
+      expect(await messagesOf(modern)).toEqual([expect.objectContaining({ id: 4, result: expect.objectContaining({ isError: true }) })]);
+      expect(calls).toEqual([
+        ["suunto_list_workouts", false],
+        ["suunto_daily_activity", false],
+        ["suunto_sleep", false],
+      ]);
+    } finally {
+      await new Promise<void>((r) => http.close(() => r()));
+      await mcp.close();
+    }
+  });
+
+  it("still reach the server when the listener fails", async () => {
+    const server = demoFactory()();
+    onRefusedToolCall(server, () => {
+      throw new Error("activity log unavailable");
+    });
+    const client = await connectClient(server);
+    const res = await client.callTool({ name: "suunto_list_workouts", arguments: { sport: tooMany() } });
+    expect(res).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/maximum of 10000 elements/) }] });
+    // The connection still works.
+    expect((await client.listTools()).tools.map((t) => t.name)).toContain("suunto_list_workouts");
+    await client.close();
+  });
+
+  it("deeply nested arguments over HTTP get a tool error and are counted, not a 500", async () => {
+    const calls: Array<[string, boolean]> = [];
+    const mcp = createNodeMcpHandler(demoFactory({}, () => {}, { onToolCall: (tool, ok) => calls.push([tool, ok]) }), () => {});
+    const http = createServer(async (req, res) => mcp.post(req, res, JSON.parse((await readBody(req, MAX_REQUEST_BODY_BYTES))!)));
+    await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
+    const url = `http://127.0.0.1:${(http.address() as AddressInfo).port}/mcp`;
+    // Built as text: JSON.stringify cannot write it, which is what used to fail on the way to the SDK.
+    const deep = `${'{"a":'.repeat(9000)}1${"}".repeat(9000)}`;
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18" },
+        body: `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"suunto_get_workout","arguments":{"workout_key":"0123456789abcdef01234567","deep":${deep}}}}`,
+      });
+      expect(res.status).toBe(200);
+      expect(await messagesOf(res)).toEqual([expect.objectContaining({ id: 7, result: expect.objectContaining({ isError: true }) })]);
+      expect(calls).toEqual([["suunto_get_workout", false]]);
+    } finally {
+      await new Promise<void>((r) => http.close(() => r()));
+      await mcp.close();
+    }
+  });
+
+  it("are counted once, as the SDK counts: without a __proto__ key at the top of the arguments", async () => {
+    const logs: string[] = [];
+    const calls: Array<[string, boolean]> = [];
+    const s = stdioSession(demoFactory({}, (m) => logs.push(m), { onToolCall: (tool, ok) => calls.push([tool, ok]) }));
+    const many = JSON.stringify(tooMany());
+    s.send(INIT);
+    // As JSON text: in an object literal, __proto__ would set the prototype instead of a key.
+    s.send(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"suunto_list_workouts","arguments":{"__proto__":${many},"limit":1}}}`);
+    await s.waitFor(2);
+    // zod drops the key, so the SDK counts 1 element and the tool runs.
+    expect(s.messages()[1]).toMatchObject({ id: 2, result: { content: [{ type: "text" }] } });
+    expect((s.messages()[1]!.result as { isError?: boolean }).isError).toBeFalsy();
+    expect(calls).toEqual([["suunto_list_workouts", true]]);
+    expect(logs).toEqual([]);
+    // Deeper down the key stays, for the SDK too: refused, counted and logged once.
+    s.send(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"suunto_list_workouts","arguments":{"limit":1,"x":{"__proto__":${many}}}}}`);
+    await s.waitFor(3);
+    expect(s.messages()[2]).toMatchObject({ id: 3, result: { isError: true, content: [{ text: TOO_MANY_TEXT("suunto_list_workouts") }] } });
+    expect(calls).toEqual([
+      ["suunto_list_workouts", true],
+      ["suunto_list_workouts", false],
+    ]);
+    expect(logs).toEqual([`Tool suunto_list_workouts failed: ${TOO_MANY_TEXT("suunto_list_workouts")}`]);
+    await s.close();
+  });
+
+  it("are neither counted nor logged for a tool the server does not offer, or a name that is no text", async () => {
+    const logs: string[] = [];
+    const calls: Array<[string, boolean]> = [];
+    // Read-only: suunto_import_route is hidden. A made-up name could be any length.
+    const s = stdioSession(demoFactory({ SUUNTO_READ_ONLY: "true" }, (m) => logs.push(m), { onToolCall: (tool, ok) => calls.push([tool, ok]) }));
+    s.send(INIT);
+    s.send({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "suunto_import_route", arguments: { sports: tooMany() } } });
+    s.send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "x".repeat(200_000), arguments: { list: tooMany() } } });
+    s.send({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: ["suunto_list_workouts"], arguments: { list: tooMany() } } });
+    s.send({ jsonrpc: "2.0", id: 5, method: "ping" });
+    await s.waitFor(5);
+    const byId = new Map(s.messages().map((m) => [m.id, m]));
+    expect(byId.get(2)!.error).toMatchObject({ code: -32602, message: "Tool suunto_import_route not found" });
+    expect(byId.get(3)!.error).toMatchObject({ code: -32602 });
+    expect(byId.get(4)!.error).toMatchObject({ code: -32602 });
+    expect(byId.get(5)!.result).toEqual({});
+    expect(calls).toEqual([]);
+    expect(logs).toEqual([]);
+    await s.close();
   });
 });
 

@@ -337,6 +337,58 @@ describe("MCP server", () => {
     expect(logged).not.toContain(FAKE_JWT);
   });
 
+  it("counts and logs calls whose arguments are refused, with the app's name, one line each", async () => {
+    const config = loadConfig(env);
+    const backend = fakeBackend({ failWith: `no account for runner.test@example.com (${SECRET}, Bearer ${FAKE_JWT})` });
+    const services: Services = { backend, activity: new ActivityService(backend, { readOnly: false, units: config.units, timeZone: config.timeZone }), reused: false };
+    const logs: string[] = [];
+    const calls: [string, boolean][] = [];
+    const client = await connectWith(config, services, { onToolCall: (tool, ok) => calls.push([tool, ok]), caller: () => "Claude" }, (m) => logs.push(m));
+    const res = await client.callTool({ name: "suunto_get_workout", arguments: { workout_key: "0123456789abcdef01234567", workout_kye: "x" } });
+    expect(res.isError).toBe(true);
+    expect(textOf(res)).toMatch(/Input validation error/);
+    // The arguments check refused the call before the tool ran: it is counted and logged all the same.
+    expect(calls).toEqual([["suunto_get_workout", false]]);
+    expect(logs).toEqual([expect.stringMatching(/^Tool suunto_get_workout failed \(app: Claude\): .*Unrecognized key: "workout_kye"$/)]);
+    // Several problems at once: still one line.
+    await client.callTool({ name: "suunto_list_workouts", arguments: { limit: "ten", offset: "maybe" } });
+    expect(calls[1]).toEqual(["suunto_list_workouts", false]);
+    expect(logs[1]).toMatch(/^Tool suunto_list_workouts failed \(app: Claude\): .+ at (limit|offset); .+ at (limit|offset)$/);
+    // A failure inside the tool names the app too, and secrets and e-mail addresses stay out.
+    await client.callTool({ name: "suunto_account_info", arguments: {} });
+    expect(calls[2]).toEqual(["suunto_account_info", false]);
+    expect(logs[2]).toMatch(/^Tool suunto_account_info failed \(app: Claude\): .*r\*\*\*@example\.com/);
+    for (const secret of [SECRET, FAKE_JWT, "runner.test@example.com"]) expect(logs.join("\n")).not.toContain(secret);
+    expect(backend.calls).toEqual(["account"]);
+  });
+
+  it("logs refused calls fast and on one clean line, whatever the app sends", async () => {
+    const config = loadConfig(env);
+    const backend = fakeBackend();
+    const services: Services = { backend, activity: new ActivityService(backend, { readOnly: false, units: config.units, timeZone: config.timeZone }), reused: false };
+    const logs: string[] = [];
+    const client = await connectWith(config, services, { caller: () => "Claude" }, (m) => logs.push(m));
+    // A long run of spaces in an argument name: the refusal repeats the name.
+    const started = Date.now();
+    const res = await client.callTool({ name: "suunto_list_workouts", arguments: { [`x${" ".repeat(300_000)}y`]: 1 } });
+    expect(res.isError).toBe(true);
+    expect(Date.now() - started).toBeLessThan(1_500);
+    expect(logs[0]!.length).toBeLessThan(1_200);
+    expect(logs[0]).toMatch(/\.\.\.$/);
+    // Line breaks of every kind, CR and terminal escapes cannot start a fake line or hide one.
+    await client.callTool({ name: "suunto_list_workouts", arguments: { "a\rTool suunto_create_poi failed (app: Claude): fake\u001b[2K\u2028b\n\nc": 1 } });
+    expect(logs[1]).not.toMatch(/[\p{Cc}\u0085\u2028\u2029]/u);
+    expect(logs[1]).toMatch(/^Tool suunto_list_workouts failed \(app: Claude\): .*"a; Tool suunto_create_poi failed \(app: Claude\): fake \[2K; b; c"$/);
+    // Names on which redacting a whole text would take seconds (e-mail and JWT patterns).
+    for (const key of ["a.".repeat(40_000), "eyJ".repeat(26_000)]) {
+      const before = Date.now();
+      expect((await client.callTool({ name: "suunto_list_workouts", arguments: { [key]: 1 } })).isError).toBe(true);
+      expect(Date.now() - before, key.slice(0, 3)).toBeLessThan(1_000);
+    }
+    expect(logs).toHaveLength(4);
+    expect(backend.calls).toEqual([]);
+  });
+
   it("says in suunto_account_info when the account is a demo account", async () => {
     const config = loadConfig(env);
     const services = createServices(config, { demo: new DemoActivityStore() });

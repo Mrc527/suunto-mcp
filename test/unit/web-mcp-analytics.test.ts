@@ -317,6 +317,23 @@ describe("the MCP endpoint with tracking on", () => {
     expect(app.web.ctx.store.recentActivity(app.userId, 2)).toHaveLength(2);
   });
 
+  it("sends an error event for calls refused for their arguments or their size, and nothing of the arguments", async () => {
+    out.hits.length = 0;
+    const before = app.web.ctx.store.recentActivity(app.userId, 50).length;
+    const wrong = await client.callTool({ name: "suunto_list_workouts", arguments: { limit: CANARY } });
+    expect(wrong.isError).toBe(true);
+    const token = oauth.savedTokens!.access_token;
+    const big = { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "suunto_get_workout", arguments: { samples: Array.from({ length: 10_001 }, () => CANARY) } } };
+    expect(await rpc(app.base, token, big, { "mcp-protocol-version": "2025-06-18" })).toBe(200);
+    await settle();
+    expect(out.events().map((e) => [e.e_c, e.e_a, e.e_n])).toEqual([
+      ["MCP tool", "suunto_list_workouts", "error"],
+      ["MCP tool", "suunto_get_workout", "error"],
+    ]);
+    expectNothingPrivate();
+    expect(app.web.ctx.store.recentActivity(app.userId, 50).length).toBe(before + 2);
+  });
+
   it("counts a 2026-07-28 client's server/discover, and nothing for other requests or refused ones", async () => {
     out.hits.length = 0;
     const token = oauth.savedTokens!.access_token;

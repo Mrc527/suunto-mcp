@@ -14,10 +14,11 @@ import { buildSetupConfig } from "./accounts.js";
 import { mcpIcons } from "./brand.js";
 import { connectingClient } from "./mcp-analytics.js";
 import type { WebContext } from "./context.js";
+import { identifyApp } from "./known-apps.js";
 import { rateLimit } from "express-rate-limit";
 import { SCOPE } from "./oauth.js";
 import { issuerOf } from "./routes-oauth.js";
-import type { User } from "./store.js";
+import type { Store, User } from "./store.js";
 
 /**
  * A placeholder demo store for the setup server (never read: every call is stopped first). Built
@@ -53,7 +54,7 @@ export function notKnownYet(timeZone: string): string {
  * user's saved time zone and units when they can be read; otherwise the AI app is told that they
  * are not known yet (never a made-up value).
  */
-function setupServer(ctx: WebContext, user: User, clientIp: unknown, problem: SetupProblem): McpServer {
+function setupServer(ctx: WebContext, user: User, clientIp: unknown, caller: () => string | undefined, problem: SetupProblem): McpServer {
   const message = setupMessage(ctx, user, problem);
   const stored = problem.kind === "unusable" ? undefined : ctx.store.getSuuntoSettings(user.id);
   // Nothing is ever read from the placeholder store: the guard below stops every call before it runs.
@@ -66,8 +67,25 @@ function setupServer(ctx: WebContext, user: User, clientIp: unknown, problem: Se
       throw new UserFacingError(message);
     },
     onToolCall: (tool, ok, ms) => ctx.mcpAnalytics?.toolCall(user, tool, ok, ms, clientIp),
+    caller,
     extraInstructions: stored ? message : `${message}\n${notKnownYet(config.timeZone)}`,
   });
+}
+
+/**
+ * The app behind a connection, for log lines about failed calls: a recognized app by name, else
+ * the name it gave itself (quoted, marked as not verified), else its host. Both are cut after 60
+ * characters: a client metadata document can give a host of any length, and the log is slow on those.
+ */
+export function callerName(store: Pick<Store, "clientInfo">, clientId: string | undefined): string | undefined {
+  if (!clientId) return undefined;
+  const info = store.clientInfo([clientId]).get(clientId);
+  if (!info) return undefined;
+  const app = identifyApp(info);
+  const short = (text: string) => [...text].slice(0, 60).join("");
+  if (app.known) return app.known;
+  if (app.name) return `${JSON.stringify(short(app.name))}, not verified`;
+  return app.host === undefined ? undefined : short(app.host);
 }
 
 function branding(ctx: WebContext): { icons: Icon[]; websiteUrl: string } {
@@ -94,20 +112,20 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined): McpServer {
   const user = auth ? ctx.store.getUser(String(auth.extra?.userId ?? "")) : undefined;
   // The route answered 401 for these already; the account was disabled in between.
   if (!auth || !user || user.disabled) throw new Error("Account not active");
+  const caller = () => callerName(ctx.store, auth.clientId);
   try {
     // "Needs reconnect" does not block tool calls: Suunto has refused refresh tokens by mistake
     // during outages. The user's Suunto session decides (it tries again after a cool-down) and
     // answers "Your Suunto connection expired. Connect Suunto again at <url>/account."
     const userCtx = ctx.pool.get(user);
-    if (!userCtx) return setupServer(ctx, user, auth.extra?.clientIp, ctx.suuntoKeys ? { kind: "not_connected" } : { kind: "not_configured" });
+    if (!userCtx) return setupServer(ctx, user, auth.extra?.clientIp, caller, ctx.suuntoKeys ? { kind: "not_connected" } : { kind: "not_configured" });
     const accountUrl = `${issuerOf(ctx.publicUrl)}/account`;
-    // Running tool calls, so a shutdown waits a moment for them (a token refresh saves its tokens).
-    const running: (() => void)[] = [];
     return createMcpServer(userCtx.config, userCtx.services, ctx.log, {
       ...branding(ctx),
-      beforeToolCall: () => void running.push(ctx.pool.begin()),
+      // A shutdown waits a moment for running tool calls (a token refresh saves its tokens).
+      beforeToolCall: () => ctx.pool.begin(),
+      caller,
       onToolCall: (tool, ok, ms) => {
-        running.pop()?.();
         try {
           ctx.live.publish(user.id, ctx.store.logActivity(user.id, tool, ok, ms, auth.clientId));
         } catch {
@@ -122,12 +140,37 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined): McpServer {
       ...(user.demo ? { accountInfo: { demo_account: DEMO_NOTICE } } : {}),
     });
   } catch (error) {
-    return setupServer(ctx, user, auth.extra?.clientIp, { kind: "unusable", detail: (error as Error).message });
+    return setupServer(ctx, user, auth.extra?.clientIp, caller, { kind: "unusable", detail: (error as Error).message });
   }
 }
 
 /** JSON-RPC messages accepted in one batch. */
 const MAX_BATCH = 20;
+
+/**
+ * Some apps send a tools/call with "arguments": null, or with the arguments as JSON text. The SDK
+ * refuses both before any tool runs, with a protocol error (-32602) that is neither counted nor
+ * logged. null means no arguments, and a JSON text that holds an object is read as that object.
+ * Everything else is left to the SDK.
+ */
+function readToolArguments(body: unknown): void {
+  for (const message of Array.isArray(body) ? body : [body]) {
+    if (!message || typeof message !== "object" || (message as { method?: unknown }).method !== "tools/call") continue;
+    const params = (message as { params?: unknown }).params;
+    if (!params || typeof params !== "object") continue;
+    const call = params as { arguments?: unknown };
+    if (call.arguments === null) {
+      delete call.arguments;
+    } else if (typeof call.arguments === "string") {
+      try {
+        const parsed: unknown = JSON.parse(call.arguments);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) call.arguments = parsed;
+      } catch {
+        // Not JSON: the SDK answers.
+      }
+    }
+  }
+}
 
 export function mcpRoutes(ctx: WebContext): Router {
   const r = express.Router();
@@ -171,6 +214,7 @@ export function mcpRoutes(ctx: WebContext): Router {
       res.status(401).json({ jsonrpc: "2.0", error: { code: -32001, message: "Account not active" }, id: null });
       return;
     }
+    readToolArguments(req.body);
     try {
       await mcp.post(req, res, req.body);
       const client = res.statusCode < 400 ? connectingClient(req.body) : undefined;

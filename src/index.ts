@@ -13,6 +13,7 @@ import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/s
 import { describeConfig, loadConfig, loadLoginConfig, type AppConfig, type CliOverrides } from "./config.js";
 import { startHttpServer } from "./http.js";
 import { accountInfo, closeServices, createMcpServer, createServices, runLogin } from "./server.js";
+import { oneLine } from "./tooling.js";
 import { describeError, redact, redactForLog, UserFacingError } from "./util/errors.js";
 import { VERSION } from "./version.js";
 
@@ -143,8 +144,10 @@ function parseArgs(argv: string[]): ParsedArgs {
   return { cli, check, login, web };
 }
 
+// Every log line goes through oneLine: some lines carry text a stranger chose (an argument's name,
+// an error message), and a line break or a terminal escape in it could fake or hide a server message.
 function log(message: string): void {
-  process.stderr.write(`[suunto-mcp] ${message}\n`);
+  process.stderr.write(`[suunto-mcp] ${oneLine(message)}\n`);
 }
 
 async function main(): Promise<void> {
