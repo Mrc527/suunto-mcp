@@ -103,6 +103,8 @@ function unmarked(html: string): string[] {
     .replace(/<textarea[\s\S]*?<\/textarea>/gi, " ")
     // The brand name in the top bar.
     .replace(/<span class="brand-name">[\s\S]*?<\/span>/gi, " ")
+    // Relative dates come from Intl in the page's language (their title is still checked).
+    .replace(/(<time class="date"[^>]*>)[^<]*<\/time>/g, "$1</time>")
     // A line-break hint inside a word (the e-mail address in the profile header).
     .replace(/<wbr>/gi, "");
   const problems: string[] = [];

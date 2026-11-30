@@ -109,7 +109,7 @@ export default {
   "admin.notices.label": "E-mail me when someone requests access",
   "admin.notices.hint": "Sent to the address you sign in with: {address}. Requests that come close together arrive in one e-mail.",
   "admin.notices.cannotSend": "No e-mail can be sent right now: {reason}.",
-  // {date} is a date and time
+  // {date} is a relative time ("3 weeks ago"); the exact one shows on hover
   "admin.notices.lastSent": "Last e-mail sent: {date}.",
   "admin.notices.lastFailed": "The last e-mail could not be sent ({date}): {reason}.",
   "admin.notices.save": "Save",
@@ -210,7 +210,7 @@ export default {
   "admin.invites.col.status": "Status",
   "admin.invites.usedBy": "used by {email}",
   "admin.invites.expired": "expired",
-  "admin.invites.validUntil": "valid until {date}",
+  "admin.invites.validUntil": "expires {date}",
   "admin.invites.delete": "Delete",
   "admin.invites.none": "No invites.",
 

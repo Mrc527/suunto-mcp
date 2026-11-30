@@ -198,7 +198,7 @@ export default {
   "admin.invites.col.status": "Status",
   "admin.invites.usedBy": "verwendet von {email}",
   "admin.invites.expired": "abgelaufen",
-  "admin.invites.validUntil": "gültig bis {date}",
+  "admin.invites.validUntil": "läuft {date} ab",
   "admin.invites.delete": "Löschen",
   "admin.invites.none": "Keine Einladungen.",
 
@@ -210,7 +210,7 @@ export default {
   "admin.demo.col.email": "E-Mail",
   "admin.demo.col.lastSignIn": "Letzte Anmeldung",
   "admin.demo.col.toolCalls": "Tool-Aufrufe (7 Tage)",
-  "admin.demo.col.data": "Beispieldaten vom",
+  "admin.demo.col.data": "Beispieldaten erstellt",
   "admin.demo.col.actions": "Aktionen",
   "admin.demo.dataOnFirstUse": "werden bei der ersten Nutzung erstellt",
   "admin.demo.reset": "Demo-Daten jetzt zurücksetzen",

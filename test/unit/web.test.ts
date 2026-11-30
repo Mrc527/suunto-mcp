@@ -7,7 +7,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Client } from "@modelcontextprotocol/client";
 import { randomBytes } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { todayInZone } from "../../src/util/dates.js";
 import { buildUserConfig } from "../../src/web/accounts.js";
 import { SecretBox } from "../../src/web/crypto.js";
@@ -858,13 +858,18 @@ describe("administration", () => {
     const user = web.ctx.store.getUserByEmail("user@example.com")!;
     const setDates = web.ctx.store.db.prepare("UPDATE users SET created_at = ?, last_login_at = ? WHERE id = ?");
     setDates.run(Date.UTC(2024, 2, 5, 6, 7), Date.UTC(2025, 3, 8, 9, 10), user.id);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2025, 3, 29, 9, 10));
     try {
       const { html } = await admin.page("/admin");
       const table = html.slice(html.indexOf("<h2>Users</h2>")).split("</table>")[0]!;
       expect(table).toMatch(/<th>Registered<\/th><th>Last sign-in<\/th>/);
       const row = table.split("</tr>").find((r) => r.includes("<td>user@example.com"))!;
-      expect(row).toMatch(/<td><span class="date">2024-03-05 06:07 UTC<\/span><\/td>\s*<td><span class="date">2025-04-08 09:10 UTC<\/span><\/td>/);
+      const cell = (iso: string, exact: string, text: string) => `<td><time class="date" datetime="${iso}" title="${exact}" tabindex="0">${text}</time></td>`;
+      expect(row.replace(/<\/td>\s+<td>/g, "</td><td>")).toContain(
+        cell("2024-03-05T06:07:00.000Z", "2024-03-05 06:07 UTC", "1 year ago") + cell("2025-04-08T09:10:00.000Z", "2025-04-08 09:10 UTC", "3 weeks ago"),
+      );
     } finally {
+      clock.mockRestore();
       setDates.run(user.createdAt, user.lastLoginAt ?? null, user.id);
     }
   });

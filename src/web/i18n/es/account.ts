@@ -37,7 +37,7 @@ export default {
   "account.suunto.expired": "Suunto ha rechazado tu conexión guardada, por ejemplo porque se retiró en Suunto el acceso de esta app. Es posible que tus apps de IA no puedan acceder a tus datos de Suunto hasta que vuelvas a conectar Suunto.",
   "account.suunto.connectAgain": "Volver a conectar Suunto",
   "account.suunto.username": "Nombre de usuario de Suunto",
-  "account.suunto.connectedAt": "Conectada desde",
+  "account.suunto.connectedAt": "Conectada",
   "account.suunto.workouts": "Entrenamientos de los últimos 30 días",
   "account.suunto.checkedAt": "contados al conectar, {date}",
   "account.suunto.workoutsUnknown": "desconocido",

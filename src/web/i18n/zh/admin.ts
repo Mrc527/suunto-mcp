@@ -198,7 +198,7 @@ export default {
   "admin.invites.col.status": "状态",
   "admin.invites.usedBy": "已由 {email} 使用",
   "admin.invites.expired": "已过期",
-  "admin.invites.validUntil": "有效期至 {date}",
+  "admin.invites.validUntil": "{date}过期",
   "admin.invites.delete": "删除",
   "admin.invites.none": "没有邀请。",
 

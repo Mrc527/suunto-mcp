@@ -157,8 +157,28 @@ ${body.value}
 </html>`;
 }
 
-/** A date for tables and badges, kept on one line. */
-export function formatDate(ms: number | undefined): SafeHtml {
+/** "3 weeks ago" or "in 2 days". APP_JS repeats these thresholds for live rows. */
+export function relativeTime(ms: number, now: number = Date.now()): string {
+  const lang = HTML_LANG[locale()];
+  const seconds = Math.abs(ms - now) / 1000;
+  if (seconds < 45) return new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(0, "second");
+  // "always": "yesterday" or "last month" would claim a calendar day or month that a rounded span does not.
+  const format = (n: number, unit: Intl.RelativeTimeFormatUnit) => new Intl.RelativeTimeFormat(lang, { numeric: "always" }).format(ms < now ? -n : n, unit);
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return format(minutes, "minute");
+  const hours = Math.round(seconds / 3600);
+  if (hours < 24) return format(hours, "hour");
+  const days = Math.round(seconds / 86_400);
+  if (days < 7) return format(days, "day");
+  if (days < 30) return format(Math.round(days / 7), "week");
+  const months = Math.round(days / 30.44);
+  if (months < 12) return format(months, "month");
+  return format(Math.round(days / 365.25), "year");
+}
+
+/** A relative date for tables and badges; the exact one shows on hover, and below it on focus (keyboard, tap). */
+export function formatDate(ms: number | undefined, now: number = Date.now()): SafeHtml {
   if (!ms) return html`<span class="date">${t("common.never")}</span>`;
-  return html`<span class="date">${new Date(ms).toISOString().replace("T", " ").slice(0, 16)} UTC</span>`;
+  const iso = new Date(ms).toISOString();
+  return html`<time class="date" datetime="${iso}" title="${iso.replace("T", " ").slice(0, 16)} UTC" tabindex="0">${relativeTime(ms, now)}</time>`;
 }
