@@ -85,6 +85,16 @@ export default {
   "connect.geminiCli.hint": "l'agente a riga di comando di Google",
   "connect.geminiCli.step1": "Esegui il comando. La prima volta che Gemini CLI usa MCP for Suunto, apre un browser. {signIn}",
 
+  "connect.antigravity.hint": "l'app per agenti, l'IDE e la CLI di Google",
+  "connect.antigravity.step1":
+    "Aggiungi lo snippet a <code>{file}</code>. Nell'app Antigravity apri <strong>Customizations &gt; Installed</strong>: in <strong>MCP Servers</strong>, <strong>Copy Config File Path</strong> indica dove si trova il file. In Antigravity IDE fai clic su <strong>…</strong> in alto nel pannello laterale dell'agente, poi su <strong>MCP Servers &gt; Manage MCP Servers &gt; View raw config</strong>.",
+  "connect.antigravity.step2":
+    "App o IDE: in <strong>Customizations</strong>, fai clic su <strong>Authenticate</strong> accanto a <code>{name}</code> tra i server MCP installati (se non compare, fai clic su <strong>Refresh</strong>). CLI (<code>agy</code>): digita <code>{command}</code>, seleziona <code>{name}</code> e scegli <strong>Authenticate</strong>. Nel browser: {signIn}",
+  "connect.antigravity.step3":
+    "Copia il codice di autorizzazione mostrato dal browser, incollalo in <strong>Enter authorization code</strong> e fai clic su <strong>Submit</strong> (nella CLI: incollalo nel terminale e premi Invio).",
+  "connect.antigravity.note":
+    "Questo sito non riconosce ancora l'indirizzo di ritorno di Antigravity: prima di fare clic su <strong>Consenti</strong>, controlla che sia <code>antigravity.google</code> e seleziona la casella per confermare.",
+
   "connect.windsurf.hint": "Devin Local, Devin CLI e il vecchio Cascade",
   "connect.windsurf.step1": "Esegui i due comandi. Devin Desktop legge le stesse impostazioni. {signIn}",
   "connect.windsurf.step2":

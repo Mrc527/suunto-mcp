@@ -62,7 +62,7 @@ describe("connect your AI app", () => {
     const groups = [...page.matchAll(/<h3 class="apps-group">([^<]+)<\/h3>/g)].map((m) => m[1]);
     expect(groups).toEqual(["Chat assistants", "Coding tools", "Desktop and self-hosted apps", "Anything else"]);
     const names = [...page.matchAll(/<span class="app-name">([^<]+)<\/span>/g)].map((m) => unescape(m[1]!));
-    for (const n of ["Claude", "ChatGPT", "Gemini", "Le Chat (Mistral)", "Perplexity", "Claude Code", "Codex", "Cursor", "VS Code", "Gemini CLI", "LM Studio", "Goose", "Open WebUI", "Other AI apps"]) {
+    for (const n of ["Claude", "ChatGPT", "Gemini", "Le Chat (Mistral)", "Perplexity", "Claude Code", "Codex", "Cursor", "VS Code", "Gemini CLI", "Google Antigravity", "LM Studio", "Goose", "Open WebUI", "Other AI apps"]) {
       expect(names).toContain(n);
     }
   });
@@ -82,6 +82,16 @@ describe("connect your AI app", () => {
     const json = codes.filter((c) => c.startsWith("{"));
     expect(json.length).toBeGreaterThanOrEqual(2);
     for (const c of json) expect(() => JSON.parse(c)).not.toThrow();
+  });
+
+  it("shows how to connect Google Antigravity", () => {
+    const card = unescape(page.match(/<details class="app" id="app-antigravity">[\s\S]*?<\/details>/)![0]);
+    expect(card).toContain("~/.gemini/config/mcp_config.json");
+    const config = codes.find((c) => c.includes('"serverUrl"'))!;
+    expect(JSON.parse(config)).toEqual({ mcpServers: { suunto: { serverUrl: URL_ } } });
+    for (const text of ["View raw config", "Authenticate", "<code>/mcp</code>", "<code>suunto</code>", "Enter authorization code", "jane@example.com", "<code>antigravity.google</code>"]) {
+      expect(card).toContain(text);
+    }
   });
 
   it("gives every copy field its own id", () => {

@@ -109,6 +109,17 @@ export default {
   "connect.geminiCli.hint": "Google's command-line agent",
   "connect.geminiCli.step1": "Run the command. The first time Gemini CLI uses MCP for Suunto it opens a browser. {signIn}",
 
+  // Google Antigravity
+  "connect.antigravity.hint": "Google's agent app, IDE and CLI",
+  "connect.antigravity.step1":
+    "Add the snippet to <code>{file}</code>. In the Antigravity app, open <strong>Customizations &gt; Installed</strong>: under <strong>MCP Servers</strong>, <strong>Copy Config File Path</strong> shows where the file is. In Antigravity IDE, click <strong>…</strong> at the top of the agent side panel, then <strong>MCP Servers &gt; Manage MCP Servers &gt; View raw config</strong>.",
+  "connect.antigravity.step2":
+    "App or IDE: in <strong>Customizations</strong>, click <strong>Authenticate</strong> next to <code>{name}</code> in the installed MCP servers (if it is missing, click <strong>Refresh</strong>). CLI (<code>agy</code>): type <code>{command}</code>, select <code>{name}</code> and choose <strong>Authenticate</strong>. In the browser: {signIn}",
+  "connect.antigravity.step3":
+    "Copy the authorization code that the browser shows, paste it into <strong>Enter authorization code</strong> and click <strong>Submit</strong> (CLI: paste it into the terminal and press Enter).",
+  "connect.antigravity.note":
+    "This site does not recognize Antigravity's return address yet: before <strong>Allow</strong>, check that it is <code>antigravity.google</code> and tick the box to confirm.",
+
   // Windsurf (Devin Desktop)
   "connect.windsurf.hint": "Devin Local, Devin CLI and the legacy Cascade",
   "connect.windsurf.step1": "Run the two commands. Devin Desktop reads the same settings. {signIn}",
