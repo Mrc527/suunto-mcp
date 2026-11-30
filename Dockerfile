@@ -22,7 +22,15 @@ WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
+# Pull deploys copy this folder out of the image (deploy/server/pull-deploy.sh).
+COPY deploy/server ./deploy/server
 RUN mkdir -p /data && chown node:node /data
+# The commit and the CI run this image is built from (CI passes them); /healthz reports them.
+# Last, so a new commit does not invalidate the layers above.
+ARG REVISION=""
+ARG BUILD=""
+ENV REVISION=$REVISION \
+    BUILD=$BUILD
 USER node
 VOLUME ["/data"]
 EXPOSE 3000

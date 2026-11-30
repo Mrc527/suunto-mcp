@@ -6,7 +6,9 @@ coverage
 .github
 test
 docs
-deploy
+# The image keeps deploy/server: pull deploys (deploy/server/pull-deploy.sh) install it from there.
+deploy/*
+!deploy/server
 *.log
 .env
 .env.*

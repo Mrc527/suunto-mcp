@@ -1,9 +1,11 @@
 # Production stack used by the CI/CD pipeline (.github/workflows/ci.yml).
 #
-# The pipeline copies this folder (compose.yml, deploy.sh, .env.example) to the server and runs
-# deploy.sh, which pulls the new image, sets SUUNTO_MCP_IMAGE in .env and restarts the service.
-# Your own settings live in .env next to this file; the pipeline only changes its
-# SUUNTO_MCP_IMAGE line (and the Suunto app keys, when they are set as GitHub secrets).
+# The pipeline copies this folder (compose.yml, deploy.sh, .env.example, pull-deploy.sh) to the
+# server over SSH and runs deploy.sh, which pulls the new image, sets SUUNTO_MCP_IMAGE in .env and
+# restarts the service. In pull mode the server does this by itself: pull-deploy.sh, run by a
+# systemd timer, installs these files from the newest image and runs deploy.sh.
+# Your own settings live in .env next to this file; deploys only change its SUUNTO_MCP_IMAGE line
+# (and, over SSH, the Suunto app keys when they are set as GitHub secrets).
 #
 # Manual commands, run in this folder on the server as the user that owns it
 # (for example: sudo -iu deploy, then cd suunto-mcp). Do not run them as root.

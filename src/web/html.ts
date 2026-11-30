@@ -51,8 +51,10 @@ export interface LayoutOptions {
   csrf?: string;
   active?: string;
   flash?: { kind: "ok" | "error" | "info"; text: string };
-  /** Wider page (admin tables, welcome tiles). */
+  /** Wider page (welcome tiles). */
   wide?: boolean;
+  /** The whole window, top bar included (admin pages). */
+  full?: boolean;
   /** Hide the "Sign in" link in the bar (sign-in and sign-up pages). */
   hideSignIn?: boolean;
   /** The current page in each language, for the language menu. */
@@ -140,7 +142,7 @@ export function layout(opts: LayoutOptions, body: SafeHtml): string {
     ${render(bar)}
   </div>
 </header>
-<main${opts.wide ? ' class="wide"' : ""}>
+<main${opts.full ? ' class="full"' : opts.wide ? ' class="wide"' : ""}>
 ${render(flash)}
 ${body.value}
 </main>

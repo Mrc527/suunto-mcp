@@ -73,6 +73,9 @@ describe("usage statistics", () => {
     const page = await admin.page("/admin/stats");
     expect(page.html).toContain("No calls in this period.");
     expect(page.html).toContain('<a href="/admin">Back to administration</a>');
+    // Both admin views use the whole window.
+    expect(html).toContain('<main class="full">');
+    expect(page.html).toContain('<main class="full">');
     expect(page.html).toContain('<span class="segment" aria-current="true">30 days</span>');
   });
 

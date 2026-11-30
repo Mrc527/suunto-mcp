@@ -3,8 +3,11 @@
 # Pull requests: tests, plus a test build of the Docker image for linux/amd64 and linux/arm64.
 # Push to main:  tests, then the image is published to ghcr.io and deployed over SSH to the
 #                server (nebula.visin.ch unless the DEPLOY_HOST variable says otherwise).
+#                With the variable DEPLOY_MODE=pull the server deploys the new image by itself
+#                (deploy/server/pull-deploy.sh, a systemd timer) and this workflow only waits until
+#                https://SUUNTO_DOMAIN/healthz reports the image this run built.
 # Run workflow:  "deploy" does the same as a push to main; "rollback" switches the server back
-#                to the version that ran before the last deploy.
+#                to the version that ran before the last deploy (SSH mode only).
 #
 # One-time setup (server, secrets, variables): see "Deploy with GitHub Actions" in README.md.
 # Secrets: DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS (required for deploys), and optionally
@@ -84,13 +87,16 @@ jobs:
     outputs:
       image: ${{ steps.name.outputs.image }}
       digest: ${{ steps.push.outputs.digest }}
+      build: ${{ steps.name.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Image name
         id: name
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_OUTPUT"
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >>"$GITHUB_OUTPUT"
+          echo "build=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" >>"$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64
@@ -106,6 +112,9 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: suunto-mcp:test-amd64
+          build-args: |
+            REVISION=${{ github.sha }}
+            BUILD=${{ github.run_id }}.${{ github.run_attempt }}
       - name: Build linux/arm64
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -113,6 +122,9 @@ jobs:
           platforms: linux/arm64
           load: true
           tags: suunto-mcp:test-arm64
+          build-args: |
+            REVISION=${{ github.sha }}
+            BUILD=${{ github.run_id }}.${{ github.run_attempt }}
       - name: Smoke test linux/amd64
         run: scripts/smoke-test-image.sh suunto-mcp:test-amd64 linux/amd64
       - name: Smoke test linux/arm64 (emulated)
@@ -144,6 +156,10 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          # /healthz reports them: the pull mode of the deploy job waits for them.
+          build-args: |
+            REVISION=${{ github.sha }}
+            BUILD=${{ github.run_id }}.${{ github.run_attempt }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
@@ -170,11 +186,13 @@ jobs:
       packages: read
     environment:
       name: production
-      url: ${{ steps.deploy.outputs.url }}
+      url: ${{ steps.deploy.outputs.url || steps.wait.outputs.url }}
     concurrency:
       group: deploy-production
       cancel-in-progress: false
     env:
+      # ssh: copy the files and run deploy.sh over SSH. pull: the server deploys by itself.
+      DEPLOY_MODE: ${{ vars.DEPLOY_MODE || 'ssh' }}
       DEPLOY_HOST: ${{ vars.DEPLOY_HOST || 'nebula.visin.ch' }}
       DEPLOY_USER: ${{ vars.DEPLOY_USER || 'deploy' }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
@@ -186,13 +204,21 @@ jobs:
           sparse-checkout: |
             .github/scripts
             deploy/server
+      - name: Check DEPLOY_MODE
+        run: |
+          case $DEPLOY_MODE in
+            ssh | pull) echo "Deploy mode: $DEPLOY_MODE" ;;
+            *) echo "::error title=Deploy::The variable DEPLOY_MODE must be ssh or pull (got: $DEPLOY_MODE)."; exit 1 ;;
+          esac
       - name: Set up SSH
+        if: env.DEPLOY_MODE == 'ssh'
         run: .github/scripts/ssh-deploy.sh setup
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
       - name: Deploy over SSH
         id: deploy
+        if: env.DEPLOY_MODE == 'ssh'
         run: .github/scripts/ssh-deploy.sh deploy "$IMAGE" "$GITHUB_SHA"
         env:
           IMAGE: ${{ needs.image.outputs.image }}@${{ needs.image.outputs.digest }}
@@ -217,11 +243,21 @@ jobs:
           SUUNTO_CALLS_PER_MINUTE: ${{ vars.SUUNTO_CALLS_PER_MINUTE || '60' }}
           SUUNTO_CALLS_PER_USER_PER_DAY: ${{ vars.SUUNTO_CALLS_PER_USER_PER_DAY || '500' }}
           SUUNTO_CALLS_PER_USER_PER_WEEK: ${{ vars.SUUNTO_CALLS_PER_USER_PER_WEEK || '0' }}
+      # Pull mode: the server finds the image on ghcr.io within a minute and deploys it. Secrets
+      # and settings stay in its .env; nothing is sent from here.
+      - name: Wait for the server to deploy it
+        id: wait
+        if: env.DEPLOY_MODE == 'pull'
+        run: .github/scripts/ssh-deploy.sh wait-revision "https://$DOMAIN" "$GITHUB_SHA" "$BUILD"
+        env:
+          # The image job's run and attempt: a re-run of the image job builds this commit again.
+          BUILD: ${{ needs.image.outputs.build }}
+          DOMAIN: ${{ vars.SUUNTO_DOMAIN || 'suunto.mcp.visin.ch' }}
       - name: Check the public URL
-        if: steps.deploy.outputs.url != ''
+        if: steps.deploy.outputs.url != '' || steps.wait.outputs.url != ''
         run: .github/scripts/ssh-deploy.sh check-url "$URL"
         env:
-          URL: ${{ steps.deploy.outputs.url }}
+          URL: ${{ steps.deploy.outputs.url || steps.wait.outputs.url }}
 
   rollback:
     name: Roll back
@@ -238,6 +274,7 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     env:
+      DEPLOY_MODE: ${{ vars.DEPLOY_MODE || 'ssh' }}
       DEPLOY_HOST: ${{ vars.DEPLOY_HOST || 'nebula.visin.ch' }}
       DEPLOY_USER: ${{ vars.DEPLOY_USER || 'deploy' }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
@@ -247,6 +284,13 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
+      - name: Check DEPLOY_MODE
+        run: |
+          case $DEPLOY_MODE in
+            ssh) ;;
+            pull) echo "::error title=Rollback::DEPLOY_MODE is pull: GitHub cannot reach the server. On the server, as the deploy user in the service folder, run: ./pull-deploy.sh rollback"; exit 1 ;;
+            *) echo "::error title=Rollback::The variable DEPLOY_MODE must be ssh or pull (got: $DEPLOY_MODE)."; exit 1 ;;
+          esac
       - name: Set up SSH
         run: .github/scripts/ssh-deploy.sh setup
         env:
