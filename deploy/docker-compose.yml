@@ -48,6 +48,10 @@ services:
       MATOMO_URL: ${MATOMO_URL:-}
       MATOMO_JS: ${MATOMO_JS:-}
       MATOMO_PHP: ${MATOMO_PHP:-}
+      # true also reports the use of the MCP endpoint (tool names, outcomes, app names).
+      MATOMO_TRACK_MCP: ${MATOMO_TRACK_MCP:-}
+      # Optional secret: with it, those events also carry the IP address of the MCP request.
+      MATOMO_TOKEN: ${MATOMO_TOKEN:-}
     volumes:
       - data:/data
 

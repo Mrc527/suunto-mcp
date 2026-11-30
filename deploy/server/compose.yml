@@ -55,6 +55,10 @@ services:
       MATOMO_URL: ${MATOMO_URL:-}
       MATOMO_JS: ${MATOMO_JS:-}
       MATOMO_PHP: ${MATOMO_PHP:-}
+      # true also reports the use of the MCP endpoint (tool names, outcomes, app names).
+      MATOMO_TRACK_MCP: ${MATOMO_TRACK_MCP:-}
+      # Optional secret: with it, those events also carry the IP address of the MCP request.
+      MATOMO_TOKEN: ${MATOMO_TOKEN:-}
     # No port is published on this machine. Your reverse proxy reaches the service in one of
     # these ways (setup-server.sh writes the matching compose.override.yml):
     #   - a proxy in Docker (Traefik, ...): on a Docker network shared with it, at suunto-mcp:3000;
