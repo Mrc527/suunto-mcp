@@ -16,6 +16,7 @@ export default {
 
   "legal.privacy.title": "Política de privacidad",
   "legal.privacy.intro": "Esta política explica qué datos guarda {app} sobre ti, por qué, durante cuánto tiempo y quién más los recibe. En resumen: solo guardamos lo que el servicio necesita, tu contraseña de Suunto nunca llega a este servidor, tus tokens de Suunto se guardan cifrados y tus entrenamientos y datos de salud no se guardan.",
+  "legal.privacy.introAnalytics": "Esta política explica qué datos guarda {app} sobre ti, por qué, durante cuánto tiempo y quién más los recibe. En resumen: aparte de la <a href=\"#analytics\">analítica web</a>, solo guardamos lo que el servicio necesita, tu contraseña de Suunto nunca llega a este servidor, tus tokens de Suunto se guardan cifrados y tus entrenamientos y datos de salud no se guardan.",
 
   "legal.privacy.controller.title": "Quién es el responsable",
   "legal.privacy.controller.text": "{app}, en {site}, está gestionado por {operator}, Lugano, Suiza. {operator} responde de tus datos personales: es el responsable del tratamiento según la Ley Federal suiza de Protección de Datos (LPD) y, cuando sea aplicable, según el Reglamento General de Protección de Datos de la UE (RGPD).",
@@ -23,6 +24,7 @@ export default {
 
   "legal.privacy.data.title": "Qué guardamos y por qué",
   "legal.privacy.data.lead": "Solo guardamos lo que el servicio necesita para funcionar:",
+  "legal.privacy.data.leadAnalytics": "Aparte de la <a href=\"#analytics\">analítica web</a>, solo guardamos lo que el servicio necesita para funcionar:",
   "legal.privacy.data.account": "<strong>Tu cuenta.</strong> Tu dirección de correo electrónico y la contraseña que elegiste para {app}. La contraseña se guarda solo como un hash scrypt, así que no podemos verla. También guardamos cuándo creaste la cuenta y cuándo iniciaste sesión por última vez, y si está desactivada o es una cuenta de administrador. Lo necesitamos para darte una cuenta y mantenerla segura.",
   "legal.privacy.data.request": "<strong>Tu solicitud de acceso.</strong> Si solicitas acceso, el mensaje que escribes al administrador, para que pueda decidir. Se elimina cuando se aprueba tu solicitud. Si este servicio tiene configurado un servidor de correo y el administrador no ha desactivado las notificaciones por correo electrónico, también se le envían por correo tu dirección de correo electrónico y este mensaje (consulta \"Quién recibe tus datos\"). Cuando se aprueba tu solicitud y este servicio tiene configurado un servidor de correo, recibes un correo de bienvenida en tu dirección, en el idioma que usaste para la solicitud (guardamos este idioma con tu cuenta).",
   "legal.privacy.data.invite": "<strong>Códigos de invitación.</strong> Si te registras con un código de invitación, en la invitación quedan registrados tu dirección de correo electrónico y el momento en que la usaste.",
@@ -42,6 +44,7 @@ export default {
   "legal.privacy.bases.contract": "<strong>Contrato</strong> (art. 6, apdo. 1, letra b, del RGPD): para prestarte el servicio en el que te registraste, es decir, tu cuenta, tu conexión con Suunto, tus apps conectadas y tu registro de actividad.",
   "legal.privacy.bases.health": "<strong>Tu consentimiento explícito</strong> (art. 9, apdo. 2, letra a, del RGPD) para los datos de salud, como la frecuencia cardíaca, el sueño y la recuperación: lo das cuando conectas tu cuenta de Suunto y pides estos datos a tu app de IA. Puedes retirarlo en cualquier momento eliminando la conexión con Suunto.",
   "legal.privacy.bases.interest": "<strong>Interés legítimo</strong> (art. 6, apdo. 1, letra f, del RGPD): para mantener el servicio seguro y en funcionamiento, con límites a los intentos repetidos, el registro del servidor, copias de seguridad y protección contra abusos.",
+  "legal.privacy.bases.analytics": "<strong>Interés legítimo</strong> (art. 6.1.f del RGPD): para contar las visitas y ver cómo se usan las páginas de este sitio web (consulta <a href=\"#analytics\">Analítica web</a>).",
   "legal.privacy.bases.law": "<strong>Obligación legal</strong> (art. 6, apdo. 1, letra c, del RGPD): cuando la ley nos obliga a conservar o entregar datos.",
 
   "legal.privacy.retention.title": "Cuánto tiempo conservamos los datos",
@@ -62,8 +65,10 @@ export default {
   "legal.privacy.recipients.apps": "<strong>Las apps de IA que conectas.</strong> Cada app que apruebas, por ejemplo Claude de Anthropic o ChatGPT de OpenAI, recibe los datos de entrenamientos, salud, rutas y puntos de interés que pide y los resultados de sus acciones. Lo que la app hace con estos datos se rige por sus propias condiciones y su política de privacidad, y por tus ajustes en esa app. No tenemos ningún control sobre ello.",
   "legal.privacy.recipients.hosting": "<strong>Nuestro proveedor de alojamiento.</strong> {app} funciona en un servidor alquilado a un proveedor de alojamiento en la nube. El proveedor guarda los datos por encargo nuestro y no puede usarlos para sus propios fines.",
   "legal.privacy.recipients.admin": "<strong>El administrador.</strong> El administrador de {app} ve una lista de cuentas con la dirección de correo electrónico, el estado, si Suunto está conectado, el último inicio de sesión, el número de llamadas a herramientas de los últimos 7 días y los mensajes de las solicitudes de acceso. Las páginas de administración nunca muestran tus tokens de Suunto ni tus datos de Suunto. Si este servicio tiene configurado un servidor de correo y el administrador no ha desactivado las notificaciones por correo electrónico sobre las solicitudes de acceso (están activadas de forma predeterminada), también recibe por correo la dirección de correo electrónico y el mensaje de cada solicitud nueva, enviados a través del servidor de correo de este servicio.",
+  "legal.privacy.recipients.matomo": "<strong>Matomo</strong> en <code>{host}</code>, gestionado por el operador: los datos de las visitas descritos en <a href=\"#analytics\">Analítica web</a>.",
   "legal.privacy.recipients.authorities": "<strong>Autoridades</strong>, solo cuando la ley lo exige.",
   "legal.privacy.recipients.noTracking": "No usamos servicios de análisis, publicidad ni seguimiento, y estas páginas no cargan nada de otros sitios web.",
+  "legal.privacy.recipients.analytics": "No usamos servicios de publicidad. Para contar las visitas usamos Matomo, una herramienta de analítica web (consulta <a href=\"#analytics\">Analítica web</a>). Aparte de Matomo, estas páginas no cargan nada de otros sitios web.",
 
   "legal.privacy.transfers.title": "Datos en otros países",
   "legal.privacy.transfers.text": "Los datos que guarda {app} se conservan en su servidor y en sus copias de seguridad, en el proveedor de alojamiento. Suunto y las apps de IA que conectas pueden tratar tus datos en otros países, entre ellos Estados Unidos. Esto ocurre porque eliges usar sus servicios. Si solicitas acceso, es posible que tu dirección de correo electrónico y tu mensaje se envíen por correo al administrador, y que recibas un correo de bienvenida cuando se apruebe la solicitud, así que el proveedor del servidor de correo también puede tratarlos. Sus políticas de privacidad explican dónde tratan los datos y cómo los protegen.",
@@ -86,9 +91,14 @@ export default {
 
   "legal.privacy.cookies.title": "Cookies",
   "legal.privacy.cookies.lead": "{app} solo usa las cookies que necesita para funcionar. No hay cookies de seguimiento ni de publicidad. Las cookies solo se envían a este sitio, los scripts de la página no pueden leerlas y no se comparten con nadie.",
+  "legal.privacy.cookies.leadAnalytics": "{app} en sí solo usa las cookies indicadas abajo, que necesita para funcionar. Solo se envían a este sitio, los scripts de la página no pueden leerlas y no se comparten con nadie. No hay cookies de publicidad. Sobre las cookies de la analítica web, consulta <a href=\"#analytics\">Analítica web</a>.",
   "legal.privacy.cookies.session": "{name} mantiene tu sesión iniciada. Se elimina cuando cierras sesión y dura como máximo {lifetime}.",
   "legal.privacy.cookies.pre": "{name} protege los formularios de inicio de sesión y de registro contra solicitudes falsificadas. Dura {lifetime}.",
   "legal.privacy.cookies.lang": "{name} recuerda el idioma que elegiste en el menú de idiomas. Dura {lifetime}.",
+
+  "legal.privacy.analytics.title": "Analítica web",
+  "legal.privacy.analytics.text": "Usamos Matomo, alojado por el operador en <code>{host}</code>, para ver cómo se usan las páginas de este sitio web. No se usa cuando apruebas una aplicación de IA ni en las páginas que responden a un formulario. De cada página contada, Matomo recibe: la dirección de la página sin nada de lo que sigue a un signo de interrogación o #, su título, la dirección de la página de otro sitio desde la que llegas (también sin esa parte; nada si llegas desde este sitio), los clics en descargas y en enlaces a otros sitios, la hora, la velocidad de carga de la página, tu navegador, sistema operativo, tipo de dispositivo, tamaño de pantalla e idioma, y tu dirección IP. Que Matomo guarde la dirección IP completa, acortada o ninguna, y cuánto tiempo conserve estos datos, depende de cómo el operador haya configurado Matomo.",
+  "legal.privacy.analytics.cookies": "Matomo instala sus propias cookies para este sitio, que los scripts de la página pueden leer. De forma predeterminada son <code>_pk_id</code> (un número de visitante aleatorio, 13 meses), <code>_pk_ses</code> (la visita actual, 30 minutos) y, si llegas desde otro sitio, <code>_pk_ref</code> (cuál, 6 meses); cada nombre termina con un código de este sitio. Matomo puede configurarse para no usar cookies.",
 
   "legal.privacy.children.title": "Menores",
   "legal.privacy.children.text": "{app} no está pensado para menores. Debes tener al menos 16 años para usarlo. Si crees que un menor ha creado una cuenta, escríbenos y la eliminaremos.",

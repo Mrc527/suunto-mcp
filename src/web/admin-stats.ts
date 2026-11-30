@@ -245,7 +245,7 @@ export function renderStats(ctx: WebContext, req: Request, res: Response): void 
   page(
     req,
     res,
-    { title: t("admin.stats.title"), active: "admin", full: true },
+    { title: t("admin.stats.title"), active: "admin", full: true, track: "/admin/stats" },
     html`<div class="page-title"><h1>${t("admin.stats.heading")}</h1><p>${t("admin.stats.intro")}</p>
         <p><a href="/admin">${t("admin.stats.back")}</a></p></div>
       <div class="stats-controls">${period}

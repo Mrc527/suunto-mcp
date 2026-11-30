@@ -67,7 +67,7 @@ export function authRoutes(ctx: WebContext): Router {
     page(
       req,
       res,
-      { title: t("auth.signIn.title"), hideSignIn: true, ...(error ? { flash: { kind, text: error } } : {}) },
+      { title: t("auth.signIn.title"), hideSignIn: true, track: "/login", ...(error ? { flash: { kind, text: error } } : {}) },
       html`<div class="sheet">
         <div class="sheet-head">
           ${brandMark("lg")}
@@ -147,7 +147,7 @@ export function authRoutes(ctx: WebContext): Router {
     page(
       req,
       res,
-      { title, hideSignIn: true, ...(error ? { flash: { kind: "error", text: error } } : {}) },
+      { title, hideSignIn: true, track: "/signup", ...(error ? { flash: { kind: "error", text: error } } : {}) },
       html`<div class="sheet">
         <div class="sheet-head">
           ${brandMark("lg")}

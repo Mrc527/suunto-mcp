@@ -132,7 +132,7 @@ export function adminRoutes(ctx: WebContext): Router {
     page(
       req,
       res,
-      { title: t("admin.title"), active: "admin", full: true, ...(extra.flash ? { flash: extra.flash } : {}) },
+      { title: t("admin.title"), active: "admin", full: true, track: "/admin", ...(extra.flash ? { flash: extra.flash } : {}) },
       html`<div class="page-title"><h1>${t("admin.heading")}</h1><p>${t("admin.intro")}</p><p><a href="/admin/stats">${t("admin.stats.link")}</a></p></div>
       ${extra.secret
         ? html`<div class="card"><h2>${extra.secret.label}</h2><p>${t("admin.secret.copyNow")}</p>

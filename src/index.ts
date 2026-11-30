@@ -35,7 +35,9 @@ Usage:
                                      MASTER_KEY, TRUST_PROXY, ADMIN_EMAIL, ADMIN_PASSWORD,
                                      SUUNTO_CLIENT_ID, SUUNTO_CLIENT_SECRET,
                                      SUUNTO_SUBSCRIPTION_KEY, and optionally SMTP_URL, NOTIFY_FROM,
-                                     SENT_IMAP_URL, SENT_IMAP_MAILBOX.
+                                     SENT_IMAP_URL, SENT_IMAP_MAILBOX. Web analytics of the
+                                     website pages (off by default): MATOMO_SITE_ID, MATOMO_URL,
+                                     MATOMO_JS, MATOMO_PHP.
   suunto-mcp --help | --version
 
 Suunto app keys (your app in the Suunto API Zone, https://apizone.suunto.com):

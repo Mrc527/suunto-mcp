@@ -43,6 +43,11 @@ services:
       NOTIFY_FROM: ${NOTIFY_FROM:-}
       SENT_IMAP_URL: ${SENT_IMAP_URL:-}
       SENT_IMAP_MAILBOX: ${SENT_IMAP_MAILBOX:-}
+      # Optional: Matomo web analytics on the website pages. Off without MATOMO_SITE_ID.
+      MATOMO_SITE_ID: ${MATOMO_SITE_ID:-}
+      MATOMO_URL: ${MATOMO_URL:-}
+      MATOMO_JS: ${MATOMO_JS:-}
+      MATOMO_PHP: ${MATOMO_PHP:-}
     volumes:
       - data:/data
 

@@ -95,6 +95,7 @@ export default {
   "home.faq.medical.a": "No. Heart rate, sleep, recovery and other values come from your watch, and your AI app explains them in its own words. They are not medical advice. Ask a doctor about your health.",
   "home.faq.data.q": "What does this site store about me?",
   "home.faq.data.a": "Only what it needs to work: your email address, a hash of your password, your Suunto username, your encrypted Suunto tokens, and a log of which tools were used and when. Your workouts and health data are fetched from Suunto when your AI app asks, and are not stored. The details are in the <a href=\"/privacy\">privacy policy</a>.",
+  "home.faq.data.aAnalytics": "Apart from visit statistics of its website pages (see the privacy policy), only what it needs to work: your email address, a hash of your password, your Suunto username, your encrypted Suunto tokens, and a log of which tools were used and when. Your workouts and health data are fetched from Suunto when your AI app asks, and are not stored. The details are in the <a href=\"/privacy\">privacy policy</a>.",
   "home.faq.apps.q": "Which AI apps work?",
   "home.faq.apps.a": "Any app that can connect to a remote MCP server with sign-in (OAuth), for example Claude, ChatGPT, Gemini, Codex, Cursor, VS Code, Le Chat and Perplexity. Some apps offer custom connectors only on certain plans, in certain countries or behind a developer setting. Your account page has step-by-step help for each app.",
   "home.faq.operator.q": "Who runs this server?",

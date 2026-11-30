@@ -3,6 +3,7 @@ import type { DemoRegistry } from "../demo/index.js";
 import type { SuuntoEndpoints } from "../suunto/endpoints.js";
 import type { SuuntoAppKeys } from "../suunto/oauth.js";
 import type { ServicePool } from "./accounts.js";
+import { allowTracker } from "./analytics.js";
 import { layout, type LayoutOptions, type SafeHtml } from "./html.js";
 import { LOCALES, t, type Locale, type MessageKey } from "./i18n/index.js";
 import type { ActivityHub } from "./live.js";
@@ -133,11 +134,27 @@ export function languageLinks(req: Request): Record<Locale, string> {
   return out;
 }
 
-export function page(req: Request, res: Response, opts: Omit<LayoutOptions, "user" | "csrf" | "flash" | "languages"> & { flash?: LayoutOptions["flash"] }, body: SafeHtml, status = 200): void {
+export function page(
+  req: Request,
+  res: Response,
+  opts: Omit<LayoutOptions, "user" | "csrf" | "flash" | "languages" | "analytics"> & {
+    flash?: LayoutOptions["flash"];
+    /**
+     * Count this page in the web analytics under this fixed path (never the requested address).
+     * Leave out for pages that show a code, token or password, or approve access.
+     */
+    track?: string;
+  },
+  body: SafeHtml,
+  status = 200,
+): void {
   const s = locals(res).session;
   const code = typeof req.query.m === "string" ? req.query.m : undefined;
   const coded = code && Object.hasOwn(FLASH, code) ? FLASH[code] : undefined;
   const flash = opts.flash ?? (coded ? { kind: coded.kind, text: t(coded.key) } : undefined);
+  // Only the plain page: the answer to a form can show a new password or invite code, or echo input.
+  const analytics = opts.track && req.method === "GET" && status === 200 ? locals(res).analytics : undefined;
+  if (analytics) allowTracker(res, analytics.matomo);
   res
     .status(status)
     .type("html")
@@ -157,6 +174,7 @@ export function page(req: Request, res: Response, opts: Omit<LayoutOptions, "use
             : {}),
           ...(flash ? { flash } : {}),
           languages: languageLinks(req),
+          ...(analytics ? { analytics: { matomo: analytics.matomo, pageUrl: `${analytics.siteUrl}${opts.track}` } } : {}),
         },
         body,
       ),

@@ -4,6 +4,7 @@
 
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import type { MatomoSettings } from "./analytics.js";
 import { randomToken, safeEqual } from "./crypto.js";
 import type { Store, User } from "./store.js";
 import { t } from "./i18n/index.js";
@@ -21,6 +22,8 @@ export interface WebLocals {
   preCsrf?: string;
   /** Open access requests (only computed for administrators, shown in the menu). */
   accessRequests?: number;
+  /** Web analytics, when on: the tracker and this site's address without a trailing slash. */
+  analytics?: { matomo: MatomoSettings; siteUrl: string };
 }
 
 export function locals(res: Response): WebLocals {
