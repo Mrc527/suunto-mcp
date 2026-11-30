@@ -369,12 +369,13 @@ printf '%s\\n' "$line"
   });
 
   it("passes only after the new build kept answering for the whole check, also when it first answers after the deadline", () => {
-    // Polls at 0 s (old build), then 2 s (this build, after the 1 s deadline): passes at 5 s or later.
+    // Polls at 0 s (old build), then 4 s (this build, after the 3 s deadline): passes at the 12 s poll.
+    // Without room for the whole check after the deadline, it would stop at 8 s.
     const started = Date.now();
-    const { code, out, output } = wait([health(OTHER, "76.1"), health(SHA)], { PULL_STABLE_SECONDS: "3", PULL_POLL_SECONDS: "2", PULL_WAIT_SECONDS: "1" });
+    const { code, out, output } = wait([health(OTHER, "76.1"), health(SHA)], { PULL_STABLE_SECONDS: "5", PULL_POLL_SECONDS: "4", PULL_WAIT_SECONDS: "3" });
     expect(code).toBe(0);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(3000);
-    expect(out).toContain("Checking that it keeps running it for 3s.");
+    expect(Date.now() - started).toBeGreaterThanOrEqual(5000);
+    expect(out).toContain("Checking that it keeps running it for 5s.");
     expect(output).toBe(`url=${URL}\n`);
   });
 
