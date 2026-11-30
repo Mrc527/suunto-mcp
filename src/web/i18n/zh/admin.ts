@@ -224,6 +224,7 @@ export default {
   "admin.users.col.email": "电子邮件",
   "admin.users.col.status": "状态",
   "admin.users.col.suunto": "Suunto",
+  "admin.users.col.registered": "注册时间",
   "admin.users.col.lastSignIn": "上次登录",
   "admin.users.col.toolCalls": "工具调用（7 天）",
   "admin.users.col.actions": "操作",

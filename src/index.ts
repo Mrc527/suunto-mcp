@@ -34,7 +34,8 @@ Usage:
                                      admin page). Configure with PUBLIC_URL, DATA_DIR,
                                      MASTER_KEY, TRUST_PROXY, ADMIN_EMAIL, ADMIN_PASSWORD,
                                      SUUNTO_CLIENT_ID, SUUNTO_CLIENT_SECRET,
-                                     SUUNTO_SUBSCRIPTION_KEY, and optionally SMTP_URL, NOTIFY_FROM.
+                                     SUUNTO_SUBSCRIPTION_KEY, and optionally SMTP_URL, NOTIFY_FROM,
+                                     SENT_IMAP_URL, SENT_IMAP_MAILBOX.
   suunto-mcp --help | --version
 
 Suunto app keys (your app in the Suunto API Zone, https://apizone.suunto.com):

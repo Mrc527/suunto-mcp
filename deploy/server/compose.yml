@@ -48,6 +48,8 @@ services:
       # welcome e-mail to approved people.
       SMTP_URL: ${SMTP_URL:-}
       NOTIFY_FROM: ${NOTIFY_FROM:-}
+      SENT_IMAP_URL: ${SENT_IMAP_URL:-}
+      SENT_IMAP_MAILBOX: ${SENT_IMAP_MAILBOX:-}
     # No port is published on this machine. Your reverse proxy reaches the service in one of
     # these ways (setup-server.sh writes the matching compose.override.yml):
     #   - a proxy in Docker (Traefik, ...): on a Docker network shared with it, at suunto-mcp:3000;

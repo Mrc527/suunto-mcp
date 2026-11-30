@@ -179,6 +179,21 @@ function apps(info: ConnectInfo): App[] {
       steps: [step("connect.geminiCli.step1")],
     },
     {
+      id: "antigravity",
+      group: "code",
+      name: "Google Antigravity",
+      hint: t("connect.antigravity.hint"),
+      // Antigravity reads "serverUrl" and signs in with OAuth itself (no bridge needed).
+      copy: [{ label: t("connect.copy.addToFile", { file: "~/.gemini/config/mcp_config.json" }), text: JSON.stringify({ mcpServers: { [NAME]: { serverUrl: url } } }, null, 2) }],
+      steps: [
+        step("connect.antigravity.step1", { file: "mcp_config.json" }),
+        step("connect.antigravity.step2", { name: NAME, command: "/mcp" }),
+        step("connect.antigravity.step3"),
+      ],
+      // Its return address is not in known-apps.ts, so the consent page asks for a confirmation.
+      note: step("connect.antigravity.note"),
+    },
+    {
       id: "windsurf",
       group: "code",
       name: "Windsurf (Devin Desktop)",
