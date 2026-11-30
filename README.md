@@ -140,19 +140,21 @@ Three more rules keep one question from spending many calls or running too long:
 
 ### Deploy with GitHub Actions (CI/CD)
 
-The workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) tests every pull request and deploys every push to `main` to your own server over SSH. The default server is `nebula.visin.ch`, and the hosted service runs there as `suunto.mcp.visin.ch`, next to MCP for PADI and MCP for iCloud.
+The workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) tests every pull request and deploys every push to `main` to your own server: over SSH (the default), or, for a server GitHub cannot reach, by the server itself ([pull mode](#pull-mode-a-server-github-cannot-reach)). The default server is `nebula.visin.ch`, and the hosted service runs there as `suunto.mcp.visin.ch`, next to MCP for PADI and MCP for iCloud.
 
 What happens on a push to `main`:
 
 1. **Test**: type check, build, unit tests and integration tests on Node.js 22 and 24. The integration tests run against an in-process mock of the Suunto API, OAuth and data (`SUUNTO_MCP_IT=1`), so CI needs no Suunto account and no API keys, and never talks to Suunto.
 2. **Image**: build the Docker image for `linux/amd64` and `linux/arm64` (so it runs on Intel/AMD and on ARM servers such as Oracle Cloud Ampere), start each one and check that it works (health check, sign-in page, OAuth discovery, MCP endpoint). Then publish it to `ghcr.io/mrc527/suunto-mcp` with the tags `sha-<commit>` and `latest`.
-3. **Deploy**: connect to the server over SSH (the server's host key is pinned), copy [deploy/server](deploy/server) to it and run `deploy.sh`, which:
+3. **Deploy** (SSH mode): connect to the server over SSH (the server's host key is pinned), copy [deploy/server](deploy/server) to it and run `deploy.sh`, which:
    - pulls the new image by its digest. It uses the job's own token, which can read this repository and its packages and expires when the job ends. The login is kept in a temporary folder and deleted right after.
    - writes the Suunto app keys to `.env`, if they are set as GitHub secrets (see step 5 below),
    - saves a copy of the database inside the data volume (`/data/backups`, the newest 10 are kept),
    - restarts the service with the new image and waits for its health check,
    - switches back to the last healthy version by itself if the new one does not become healthy.
 4. **Public check**: wait until `https://DOMAIN/healthz` answers from the internet, and check that the OAuth metadata there belongs to this service.
+
+In pull mode step 3 runs on the server instead: a systemd timer runs [deploy/server/pull-deploy.sh](deploy/server/pull-deploy.sh) every minute. When `ghcr.io/mrc527/suunto-mcp:latest` has a new digest, it installs the deploy files from that image and runs the same `deploy.sh`, without anything from GitHub: `.env` on the server keeps all its values except `SUUNTO_MCP_IMAGE`. The workflow waits up to 10 minutes until `https://SUUNTO_DOMAIN/healthz` reports the commit (`revision`) and the run that built the image (`build`), checks that it keeps reporting them for a minute (the server switches back to the previous version when the new one fails), then runs step 4.
 
 Pull requests only run steps 1 and 2, and nothing is published. Deploys never run at the same time.
 
@@ -289,6 +291,8 @@ Optional variables (*Settings > Secrets and variables > Actions > Variables*):
 | `DEPLOY_USER` | `deploy` | SSH user. |
 | `DEPLOY_PORT` | `22` | SSH port. For another port, create `DEPLOY_KNOWN_HOSTS` with `ssh-keyscan -p PORT`. |
 | `DEPLOY_PATH` | `suunto-mcp` | Folder on the server, relative to the user's home folder or absolute. |
+| `DEPLOY_MODE` | `ssh` | `pull`: the server deploys new images by itself ([pull mode](#pull-mode-a-server-github-cannot-reach)) and the workflow only waits for it. |
+| `SUUNTO_DOMAIN` | `suunto.mcp.visin.ch` | Host name of the service: the first deploy writes it to a new `.env`, and pull mode waits for `https://SUUNTO_DOMAIN/healthz`. |
 
 The server must accept SSH from GitHub's runners (their addresses change, so the port has to be reachable from the internet; on Oracle Cloud check the security list).
 
@@ -298,12 +302,30 @@ The server must accept SSH from GitHub's runners (their addresses change, so the
 
 When it is green, open `https://DOMAIN`, sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`, check the **Suunto API** card on the admin page, connect your Suunto account on the account page, and add `https://DOMAIN/mcp` to your AI app.
 
+#### Pull mode (a server GitHub cannot reach)
+
+For a server that accepts no SSH from GitHub. It must reach `ghcr.io`, and `https://SUUNTO_DOMAIN` must answer from the internet (step 4). To switch a server that is already set up and deployed:
+
+1. As the deploy user, in the service folder (`sudo -iu deploy`, then `cd suunto-mcp`): if `pull-deploy.sh` is not there yet, copy it out of the newest image:
+
+   ```bash
+   docker pull ghcr.io/mrc527/suunto-mcp:latest
+   id=$(docker create ghcr.io/mrc527/suunto-mcp:latest)
+   docker cp "$id:/app/deploy/server/pull-deploy.sh" . && docker rm -v "$id"
+   ```
+
+   The image is public. For a private one, run `docker login ghcr.io` as this user once, with a token that can read packages: the timer pulls with this login.
+2. As root: `sudo /home/deploy/suunto-mcp/pull-deploy.sh install-timer`. It writes and starts `suunto-mcp-pull-deploy.timer`, which runs `pull-deploy.sh check` as the folder's owner every minute.
+3. In GitHub, set the variable `DEPLOY_MODE` to `pull` (and `SUUNTO_DOMAIN`, if the service has another host name). The SSH secrets are no longer used.
+
+In pull mode the GitHub secrets and variables that SSH deploys write to `.env` (the Suunto app keys, the call limits, the administrator of a first deploy) are not used: change those values in `.env` on the server. A server without `.env` or without a first deploy needs the SSH mode or `./deploy.sh deploy ghcr.io/mrc527/suunto-mcp@sha256:<digest>` by hand first. A deploy that fails is not tried again until a newer image is published (its digest is in `.deploy/pull-skip`; delete the file to try it again). To go back to SSH mode: `sudo ./pull-deploy.sh remove-timer`, then set `DEPLOY_MODE` to `ssh`.
+
 #### Day to day
 
 Run the server commands as the deploy user, in its folder: `sudo -iu deploy`, then `cd suunto-mcp`. Do not run `deploy.sh` as root; it stops with a message if you try.
 
-- **Roll back**: *Actions > CI/CD > Run workflow*, choose `main` and `rollback`. Or on the server: `./deploy.sh rollback`. This goes back one version; a second rollback does nothing. To deploy an older version, open its run in the Actions list and re-run its *Deploy* job (GitHub allows this for 30 days), or revert the change on `main` and push.
-- **See what runs**: `./deploy.sh status` shows the running image, the previous one and the last deploys. `docker compose logs -f` follows the logs. The full output of each deploy is in `.deploy/deploy.log`.
+- **Roll back**: *Actions > CI/CD > Run workflow*, choose `main` and `rollback`. Or on the server: `./deploy.sh rollback`. This goes back one version; a second rollback does nothing. To deploy an older version, open its run in the Actions list and re-run its *Deploy* job (GitHub allows this for 30 days), or revert the change on `main` and push. In pull mode only the server can roll back: `./pull-deploy.sh rollback`. The timer only deploys an image that never ran on the server, so a rollback, or `./deploy.sh deploy` of an older image by hand, stays until a newer image is published. Re-running an old *Deploy* job does not deploy anything in pull mode; revert on `main` instead.
+- **See what runs**: `./deploy.sh status` shows the running image, the previous one and the last deploys. `docker compose logs -f` follows the logs. The full output of each deploy is in `.deploy/deploy.log`, and in pull mode also in `journalctl -u suunto-mcp-pull-deploy.service`.
 - **Change settings**: edit `.env`, then run `docker compose up -d` (or deploy again). If the Suunto keys are GitHub secrets, change them there and deploy again: a deploy writes them over the values in `.env`.
 - **Back up**: deploys keep database copies inside the Docker volume, on the same disk. To keep a copy somewhere else, run `./deploy.sh backup`, then copy the backups and the encryption key out of the volume and off the server, for example:
 

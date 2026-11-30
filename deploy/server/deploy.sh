@@ -6,6 +6,10 @@
 # with the registry user name and a short-lived token on stdin (two lines), and optionally the
 # Suunto app keys from the GitHub secrets (three more lines: client id, client secret,
 # subscription key; empty lines when the secrets are not set).
+# In pull mode pull-deploy.sh (a systemd timer on this server) installs this folder from the new
+# image and runs the same command with nothing on stdin: the server's own registry login, and
+# .env as it is. The timer only deploys an image that never ran here, so a rollback or a deploy
+# by hand stays until a newer image is published.
 #
 # By hand, as the user that owns this folder (for example: sudo -iu deploy, then cd suunto-mcp):
 #   ./deploy.sh status       what runs now and the recent deploys
