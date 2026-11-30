@@ -10,6 +10,7 @@ import { registerActivityTools } from "./activity/tools.js";
 import type { ActivityBackend, SuuntoAccount } from "./activity/types.js";
 import { describeConfig, inspectTokenCache, type AppConfig } from "./config.js";
 import { DemoActivityBackend, type DemoActivityStore } from "./demo/activity.js";
+import { MAX_TOOL_INPUT_ELEMENTS } from "./mcp-transport.js";
 import { SuuntoApi } from "./suunto/api.js";
 import { tokenUsername } from "./suunto/jwt.js";
 import { CallLimiter, DEFAULT_LIMITS, type CallLimits } from "./suunto/limiter.js";
@@ -614,7 +615,8 @@ export function buildInstructions(config: AppConfig): string {
 
 export interface McpServerHooks {
   onToolCall?: (tool: string, ok: boolean, durationMs: number) => void;
-  beforeToolCall?: (tool: string) => void;
+  /** Returns what to call when the tool call ends (see ToolContext.beforeToolCall). */
+  beforeToolCall?: (tool: string) => (() => void) | undefined;
   /** Extra text appended to the server instructions. */
   extraInstructions?: string;
   /** Extra fields for the suunto_account_info answer (for example that this is a demo account). */
@@ -622,6 +624,8 @@ export interface McpServerHooks {
   /** Logo for the AI app (serverInfo.icons) and the server's web page. */
   icons?: Icon[];
   websiteUrl?: string;
+  /** The AI app that makes the calls, for log lines about failures. */
+  caller?: () => string | undefined;
 }
 
 /** A safe text for an error (as tool errors show it). */
@@ -693,9 +697,6 @@ export async function accountInfo(config: AppConfig, services: Services, check: 
   };
 }
 
-/** Largest number of array elements plus object members in one tool call's arguments. */
-export const MAX_TOOL_INPUT_ELEMENTS = 10_000;
-
 /** The MCP server of one account. Cheap to build (registration only): HTTP builds one per request. */
 export function createMcpServer(config: AppConfig, services: Services, log: (m: string) => void, hooks: McpServerHooks = {}): McpServer {
   const server = new McpServer(
@@ -723,6 +724,7 @@ export function createMcpServer(config: AppConfig, services: Services, log: (m: 
     log,
     ...(hooks.onToolCall ? { onToolCall: hooks.onToolCall } : {}),
     ...(hooks.beforeToolCall ? { beforeToolCall: hooks.beforeToolCall } : {}),
+    ...(hooks.caller ? { caller: hooks.caller } : {}),
   };
 
   registerTool(

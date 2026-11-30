@@ -115,3 +115,18 @@ export function classifyReturn(redirectUri: string, clientName?: string): Return
 export function displayName(name: string): string {
   return name.replace(/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "").trim();
 }
+
+/**
+ * Which app a registered client is: a recognized app (`known`) only when every address it returns
+ * to belongs to that app (one more address elsewhere could send the sign-in anywhere), else the
+ * name it gave itself (`name`, cleaned), else the host it returns to (`host`).
+ */
+export function identifyApp(info: { name?: string; redirectUris: string[] }): { known?: string; name?: string; host?: string } {
+  const targets = info.redirectUris.map((uri) => classifyReturn(uri, info.name));
+  const known = targets[0]?.kind === "known" ? targets[0].app : undefined;
+  if (known && targets.every((target) => target.kind === "known" && target.app === known)) return { known };
+  const name = info.name ? displayName(info.name) : "";
+  if (name) return { name };
+  const host = targets[0]?.host;
+  return host ? { host } : {};
+}
