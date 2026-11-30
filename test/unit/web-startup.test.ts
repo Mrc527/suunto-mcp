@@ -2,7 +2,9 @@
  * Settings the web service checks when it starts, and the deploy files that feed them.
  */
 import { readFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
+import { VERSION } from "../../src/version.js";
 import { operatorOverrides } from "../../src/web/accounts.js";
 import { createWebApp, suuntoRedirectUri, webOptionsFromEnv } from "../../src/web/server.js";
 
@@ -120,7 +122,64 @@ describe("the administrator from ADMIN_EMAIL and ADMIN_PASSWORD", () => {
   });
 });
 
+describe("/healthz", () => {
+  it("reports the commit and the CI run of the image (REVISION, BUILD) when it has them", async () => {
+    const fromEnv = webOptionsFromEnv(env({ REVISION: " 0123456789abcdef0123456789abcdef01234567 ", BUILD: " 123.2 " }), {}, () => {});
+    expect([fromEnv.revision, fromEnv.build]).toEqual(["0123456789abcdef0123456789abcdef01234567", "123.2"]);
+    // The Dockerfile sets both to an empty value when the build passes none.
+    const empty = webOptionsFromEnv(env({ REVISION: "", BUILD: "" }), {}, () => {});
+    expect([empty.revision, empty.build]).toEqual([undefined, undefined]);
+    const opts = { publicUrl: new URL("http://127.0.0.1:1"), host: "127.0.0.1", port: 0, dataDir: ":memory:", operator: {}, log: () => {} };
+    for (const revision of [undefined, "0123456789abcdef0123456789abcdef01234567"]) {
+      const web = await createWebApp({ ...opts, ...(revision ? { revision, build: "123.2" } : {}) });
+      const server = web.app.listen(0, "127.0.0.1");
+      try {
+        await new Promise<void>((resolve) => server.once("listening", resolve));
+        const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/healthz`);
+        expect(await res.json()).toEqual(revision ? { status: "ok", version: VERSION, revision, build: "123.2" } : { status: "ok", version: VERSION });
+      } finally {
+        await new Promise((resolve) => server.close(resolve));
+        await web.close();
+      }
+    }
+  });
+});
+
 describe("deploy files", () => {
+  it("put deploy/server and the commit into the image, for pull deploys", () => {
+    const ignore = read(".dockerignore").split("\n");
+    expect(ignore).not.toContain("deploy");
+    expect(ignore).toContain("deploy/*");
+    expect(ignore).toContain("!deploy/server");
+    const dockerfile = read("Dockerfile");
+    const final = dockerfile.slice(dockerfile.lastIndexOf("\nFROM "));
+    expect(final).toContain("COPY deploy/server ./deploy/server");
+    expect(final).toMatch(/^ARG REVISION=""$/m);
+    expect(final).toMatch(/^ARG BUILD=""$/m);
+    expect(final).toMatch(/^ENV REVISION=\$REVISION \\\n {4}BUILD=\$BUILD$/m);
+    // Every build in CI passes the commit and the run, so the published image is the one tested.
+    const ci = read(".github/workflows/ci.yml");
+    expect(ci.match(/build-args: \|\n {12}REVISION=\$\{\{ github\.sha \}\}\n {12}BUILD=\$\{\{ github\.run_id \}\}\.\$\{\{ github\.run_attempt \}\}\n/g)).toHaveLength(3);
+    expect(ci).toContain('echo "build=$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" >>"$GITHUB_OUTPUT"');
+  });
+
+  it("install in pull mode the files the SSH deploy copies", () => {
+    const copied = read(".github/scripts/ssh-deploy.sh").match(/tar -C deploy\/server -cf - (.+) \|/)?.[1].split(" ");
+    const installed = read("deploy/server/pull-deploy.sh").match(/^FILES=\((.+)\)$/m)?.[1].split(" ");
+    expect(copied).toBeDefined();
+    expect(installed?.sort()).toEqual(copied?.sort());
+    expect(copied).toContain("pull-deploy.sh");
+  });
+
+  it("keep SSH deploys unless DEPLOY_MODE is pull, and roll back only over SSH", () => {
+    const ci = read(".github/workflows/ci.yml");
+    expect(ci.match(/DEPLOY_MODE: \$\{\{ vars\.DEPLOY_MODE \|\| 'ssh' \}\}/g)).toHaveLength(2);
+    expect(ci).toContain(`run: .github/scripts/ssh-deploy.sh wait-revision "https://$DOMAIN" "$GITHUB_SHA" "$BUILD"`);
+    expect(ci).toContain("BUILD: ${{ needs.image.outputs.build }}");
+    expect(ci).toContain("DOMAIN: ${{ vars.SUUNTO_DOMAIN || 'suunto.mcp.visin.ch' }}");
+    expect(ci).toContain("run: ./pull-deploy.sh rollback");
+  });
+
   it("pass the Suunto settings to the service and name the Compose project", () => {
     for (const path of ["deploy/docker-compose.yml", "deploy/server/compose.yml"]) {
       const compose = read(path);

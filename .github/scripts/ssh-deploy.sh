@@ -7,6 +7,9 @@
 #                                                deploy.sh there
 #   ssh-deploy.sh rollback                       run "deploy.sh rollback" on the server
 #   ssh-deploy.sh check-url <https://host>       wait until the public URL serves this app
+#   ssh-deploy.sh wait-revision <https://host> <rev> [build]
+#                                                pull mode (DEPLOY_MODE=pull): wait until the
+#                                                server deployed the image of this build by itself
 #
 # Settings come from environment variables:
 #   DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS   (secrets) private key and output of ssh-keyscan
@@ -168,7 +171,7 @@ cmd_deploy() {
   fi
 
   echo "Copying deploy/server to $DEPLOY_HOST:$dir"
-  tar -C deploy/server -cf - compose.yml deploy.sh .env.example |
+  tar -C deploy/server -cf - compose.yml deploy.sh .env.example pull-deploy.sh |
     run_untrusted ssh_target "mkdir -p -- '$dir' && tar -xf - -C '$dir'" ||
     fail "Could not copy the deploy files to the server."
 
@@ -240,6 +243,52 @@ cmd_check_url() {
   fail "The service runs on the server, but $url/healthz does not answer from the internet. Check DNS, the firewall and the reverse proxy for this host name."
 }
 
+# Pull mode: the server checks the registry every minute and deploys :latest itself. Wait until
+# its /healthz reports this commit and this build (a re-run builds the same commit again), and
+# keeps reporting it: deploy.sh switches back when the new version fails after it started. Only
+# values that look like a revision or a build are ever printed.
+cmd_wait_revision() {
+  local url=${1%/} want=${2:-} build=${3:-} stable=${PULL_STABLE_SECONDS:-60} poll=${PULL_POLL_SECONDS:-15}
+  local deadline hard body rev got first=""
+  [[ $url =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || fail "Not a public https URL: '$url'"
+  [[ $want =~ ^[0-9a-f]{40}$ ]] || fail "Not a commit SHA: '$want'"
+  [[ -z $build || $build =~ ^[0-9]+\.[0-9]+$ ]] || fail "Not a build id: '$build'"
+  deadline=$((SECONDS + ${PULL_WAIT_SECONDS:-600}))
+  hard=$((deadline + stable))
+  echo "Waiting until $url/healthz reports revision $want${build:+ and build $build} (the server checks the registry every minute)."
+  while :; do
+    body=$(curl -fsS --max-time 10 "$url/healthz" 2>/dev/null) || body=""
+    rev=$(jq -r 'if type == "object" then (.revision // "") else "" end' <<<"$body" 2>/dev/null) || rev=""
+    got=$(jq -r 'if type == "object" then (.build // "") else "" end' <<<"$body" 2>/dev/null) || got=""
+    [[ $rev =~ ^[0-9a-f]{40}$ ]] || rev=""
+    [[ $got =~ ^[0-9]+\.[0-9]+$ ]] || got=""
+    if [ "$rev" = "$want" ] && { [ -z "$build" ] || [ "$got" = "$build" ]; }; then
+      if [ -z "$first" ]; then
+        first=$SECONDS
+        # Room for the whole check, also when the first match comes after the deadline.
+        if [ $((first + stable + poll + 10)) -gt "$hard" ]; then hard=$((first + stable + poll + 10)); fi
+        echo "$url runs revision $want. Checking that it keeps running it for ${stable}s."
+      fi
+      if [ $((SECONDS - first)) -ge "$stable" ]; then
+        echo "$url runs revision $want."
+        if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "url=$url" >>"$GITHUB_OUTPUT"; fi
+        summary "### Deploy (pull mode)" "- Revision: \`$want\`" "- Result: the server deployed it" "- Public URL: $url (MCP endpoint: $url/mcp)"
+        return 0
+      fi
+    elif [ -n "$first" ] && [ -n "$rev" ]; then
+      summary "### Deploy (pull mode)" "- Revision: \`$want\`" "- Result: **failed**, the server went back to the previous version"
+      fail "$url ran revision $want, then revision $rev${got:+ (build $got)}: the new version failed on the server after it started, and the server went back to the previous one. It does not try this image again until a newer one is published. On the server: 'journalctl -u suunto-mcp-pull-deploy.service' and .deploy/deploy.log in the service folder."
+    elif [ -z "$first" ]; then
+      echo "Not yet: $url/healthz reports revision ${rev:-(none)}${got:+, build $got}."
+      [ "$SECONDS" -lt "$deadline" ] || break
+    fi
+    [ "$SECONDS" -lt "$hard" ] || break
+    sleep "$poll"
+  done
+  summary "### Deploy (pull mode)" "- Revision: \`$want\`" "- Result: **not deployed** within the time limit"
+  fail "$url does not run revision $want${build:+ (build $build)}. On the server, in the service folder (as the deploy user): 'systemctl status suunto-mcp-pull-deploy.timer', 'journalctl -u suunto-mcp-pull-deploy.service', .deploy/deploy.log and './deploy.sh status'. A deploy that failed there is not tried again until a newer image is published (.deploy/pull-skip)."
+}
+
 cmd=${1:-}
 if [ $# -gt 0 ]; then shift; fi
 case $cmd in
@@ -247,8 +296,9 @@ case $cmd in
   deploy) cmd_deploy "$@" ;;
   rollback) cmd_rollback ;;
   check-url) cmd_check_url "$@" ;;
+  wait-revision) cmd_wait_revision "$@" ;;
   *)
-    echo "usage: ssh-deploy.sh setup | deploy <image>@<digest> <revision> | rollback | check-url <url>" >&2
+    echo "usage: ssh-deploy.sh setup | deploy <image>@<digest> <revision> | rollback | check-url <url> | wait-revision <url> <revision> [build]" >&2
     exit 2
     ;;
 esac
