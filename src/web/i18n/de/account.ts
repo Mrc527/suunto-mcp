@@ -39,7 +39,7 @@ export default {
   "account.suunto.expired": "Suunto hat deine gespeicherte Verbindung abgelehnt, zum Beispiel weil der Zugriff dieser App bei Suunto entfernt wurde. Deine KI-Apps erreichen deine Suunto-Daten vielleicht erst wieder, wenn du Suunto erneut verbindest.",
   "account.suunto.connectAgain": "Suunto erneut verbinden",
   "account.suunto.username": "Suunto-Benutzername",
-  "account.suunto.connectedAt": "Verbunden seit",
+  "account.suunto.connectedAt": "Verbunden",
   "account.suunto.workouts": "Trainings der letzten 30 Tage",
   "account.suunto.checkedAt": "gezählt beim Verbinden, {date}",
   "account.suunto.workoutsUnknown": "unbekannt",

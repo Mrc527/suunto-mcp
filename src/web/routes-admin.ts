@@ -263,7 +263,7 @@ export function adminRoutes(ctx: WebContext): Router {
                   ? html`<span class="badge">${t("admin.invites.usedBy", { email: i.usedBy })}</span>`
                   : i.expiresAt < Date.now()
                     ? html`<span class="badge bad">${t("admin.invites.expired")}</span>`
-                    : html`<span class="badge ok">${th("admin.invites.validUntil", { date: formatDate(i.expiresAt) })}</span>`;
+                    : html`<span class="badge ok"><span>${th("admin.invites.validUntil", { date: formatDate(i.expiresAt) })}</span></span>`;
                 return html`<tr><td>${i.note}</td><td>${formatDate(i.createdAt)}</td><td>${status}</td>
                   <td><form method="post" action="/admin/invites/delete" class="inline">${csrf}<input type="hidden" name="code" value="${i.codeHash}"><button class="secondary small">${t("admin.invites.delete")}</button></form></td></tr>`;
               })}</table></div>`

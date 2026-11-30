@@ -40,9 +40,9 @@ export default {
   "account.suunto.expired": "Suunto refused your saved connection, for example because the access of this app was removed at Suunto. Your AI apps may not reach your Suunto data until you connect Suunto again.",
   "account.suunto.connectAgain": "Connect Suunto again",
   "account.suunto.username": "Suunto username",
-  "account.suunto.connectedAt": "Connected since",
+  "account.suunto.connectedAt": "Connected",
   "account.suunto.workouts": "Workouts in the last 30 days",
-  // {date} is the date and time of the check.
+  // {date} is the relative time of the check ("3 weeks ago").
   "account.suunto.checkedAt": "counted when you connected, {date}",
   "account.suunto.workoutsUnknown": "unknown",
   "account.suunto.checkFailed": "The test request when you connected failed:",

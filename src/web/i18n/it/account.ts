@@ -42,9 +42,9 @@ export default {
   "account.suunto.expired": "Suunto ha rifiutato il collegamento salvato, ad esempio perché l'accesso di questa app è stato rimosso su Suunto. Le tue app di IA potrebbero non raggiungere i tuoi dati Suunto finché non colleghi di nuovo Suunto.",
   "account.suunto.connectAgain": "Collega di nuovo Suunto",
   "account.suunto.username": "Nome utente Suunto",
-  "account.suunto.connectedAt": "Collegato dal",
+  "account.suunto.connectedAt": "Collegato",
   "account.suunto.workouts": "Allenamenti negli ultimi 30 giorni",
-  // {date} is the date and time of the check.
+  // {date} is the relative time of the check ("3 weeks ago").
   "account.suunto.checkedAt": "contati al momento del collegamento, {date}",
   "account.suunto.workoutsUnknown": "sconosciuto",
   "account.suunto.checkFailed": "La richiesta di prova al momento del collegamento non è riuscita:",
@@ -94,7 +94,7 @@ export default {
   "account.apps.intro": "Le app di IA che possono usare i tuoi dati Suunto tramite questo server e cosa hanno fatto di recente.",
   "account.apps.heading": "App collegate",
   "account.apps.colApp": "App",
-  "account.apps.colConnected": "Collegata il",
+  "account.apps.colConnected": "Collegata",
   "account.apps.colLastUsed": "Ultimo uso",
   "account.apps.revoke": "Revoca",
   "account.apps.none": "Nessuna app è ancora collegata. Aggiungi <code>{url}</code> alla tua app di IA (vedi <a href=\"/account#connect\">Collega la tua app di IA</a>).",
