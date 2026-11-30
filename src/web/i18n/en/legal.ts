@@ -26,6 +26,7 @@ export default {
   // Privacy policy
   "legal.privacy.title": "Privacy policy",
   "legal.privacy.intro": "This policy explains what {app} stores about you, why, for how long, and who else receives your data. In short: we keep only what the service needs, your Suunto password never reaches this server, your Suunto tokens are stored encrypted, and your workouts and health data are not stored.",
+  "legal.privacy.introAnalytics": "This policy explains what {app} stores about you, why, for how long, and who else receives your data. In short: apart from the <a href=\"#analytics\">web analytics</a>, we keep only what the service needs, your Suunto password never reaches this server, your Suunto tokens are stored encrypted, and your workouts and health data are not stored.",
 
   "legal.privacy.controller.title": "Who is responsible",
   "legal.privacy.controller.text": "{app} at {site} is run by {operator}, Lugano, Switzerland. {operator} is responsible for your personal data: the controller under the Swiss Federal Act on Data Protection (FADP) and, where it applies, the EU General Data Protection Regulation (GDPR).",
@@ -33,6 +34,7 @@ export default {
 
   "legal.privacy.data.title": "What we store and why",
   "legal.privacy.data.lead": "We store only what the service needs to work:",
+  "legal.privacy.data.leadAnalytics": "Apart from the <a href=\"#analytics\">web analytics</a>, we store only what the service needs to work:",
   "legal.privacy.data.account": "<strong>Your account.</strong> Your email address and the password you chose for {app}. The password is stored only as a scrypt hash, so we cannot see it. We also store when you created the account and last signed in, and whether it is disabled or an administrator account. We need this to give you an account and keep it secure.",
   "legal.privacy.data.request": "<strong>Your access request.</strong> If you request access, the message you write to the administrator, so the administrator can decide. It is deleted when your request is approved. If this service has a mail server set up and the administrator did not turn off e-mail notifications, your email address and this message are also sent to them by e-mail (see \"Who receives your data\"). When your request is approved and this service has a mail server set up, you get a welcome e-mail at your email address, in the language you used for the request (we save this language with your account).",
   "legal.privacy.data.invite": "<strong>Invite codes.</strong> If you sign up with an invite code, the invite records your email address and when you used it.",
@@ -52,6 +54,7 @@ export default {
   "legal.privacy.bases.contract": "<strong>Contract</strong> (Art. 6(1)(b) GDPR): to provide the service you signed up for, that is your account, your Suunto connection, your connected apps and your activity log.",
   "legal.privacy.bases.health": "<strong>Your explicit consent</strong> (Art. 9(2)(a) GDPR) for health data, such as heart rate, sleep and recovery: you give it when you connect your Suunto account and ask your AI app for this data. You can withdraw it at any time by removing the Suunto connection.",
   "legal.privacy.bases.interest": "<strong>Legitimate interest</strong> (Art. 6(1)(f) GDPR): to keep the service secure and running, with limits on repeated attempts, the server log, backups and protection against abuse.",
+  "legal.privacy.bases.analytics": "<strong>Legitimate interest</strong> (Art. 6(1)(f) GDPR): to count visits and see how the pages of this website are used (see <a href=\"#analytics\">Web analytics</a>).",
   "legal.privacy.bases.law": "<strong>Legal obligation</strong> (Art. 6(1)(c) GDPR): when the law requires us to keep or hand over data.",
 
   "legal.privacy.retention.title": "How long we keep data",
@@ -72,8 +75,10 @@ export default {
   "legal.privacy.recipients.apps": "<strong>The AI apps you connect.</strong> Each app you approve, for example Claude by Anthropic or ChatGPT by OpenAI, receives the workout, health, route and point of interest data it asks for and the results of its actions. What the app does with this data is governed by its own terms and privacy policy and by your settings in that app. We have no control over it.",
   "legal.privacy.recipients.hosting": "<strong>Our hosting provider.</strong> {app} runs on a server rented from a cloud hosting provider. The provider stores the data for us and is not allowed to use it for its own purposes.",
   "legal.privacy.recipients.admin": "<strong>The administrator.</strong> The administrator of {app} sees a list of accounts with the email address, status, whether Suunto is connected, the last sign-in, the number of tool calls in the last 7 days, and the messages in access requests. The admin pages never show your Suunto tokens or your Suunto data. If this service has a mail server set up and the administrator did not turn off e-mail notifications about access requests (they are on by default), they also get the email address and the message of each new request by e-mail, sent through the mail server of this service.",
+  "legal.privacy.recipients.matomo": "<strong>Matomo</strong> at <code>{host}</code>, run by the operator: the visit data described under <a href=\"#analytics\">Web analytics</a>.",
   "legal.privacy.recipients.authorities": "<strong>Authorities</strong>, only when the law requires it.",
   "legal.privacy.recipients.noTracking": "We use no analytics, advertising or tracking services, and these pages load nothing from other websites.",
+  "legal.privacy.recipients.analytics": "We use no advertising services. To count visits we use Matomo, a web analytics tool (see <a href=\"#analytics\">Web analytics</a>). Apart from Matomo, these pages load nothing from other websites.",
 
   "legal.privacy.transfers.title": "Data in other countries",
   "legal.privacy.transfers.text": "The data that {app} stores is kept on its server and in its backups, at the hosting provider. Suunto and the AI apps you connect may process your data in other countries, including the United States. This happens because you choose to use their services. If you request access, your email address and message may be e-mailed to the administrator, and a welcome e-mail may be sent to your address once you are approved, so the provider of the mail server may process them too. Their privacy policies explain where they process data and how they protect it.",
@@ -96,9 +101,14 @@ export default {
 
   "legal.privacy.cookies.title": "Cookies",
   "legal.privacy.cookies.lead": "{app} uses only the cookies it needs to work. There are no tracking or advertising cookies. The cookies are sent only to this site, cannot be read by scripts on the page and are not shared with anyone.",
+  "legal.privacy.cookies.leadAnalytics": "{app} itself uses only the cookies below, which it needs to work. These are sent only to this site, cannot be read by scripts on the page and are not shared with anyone. There are no advertising cookies. For the cookies of the web analytics, see <a href=\"#analytics\">Web analytics</a>.",
   "legal.privacy.cookies.session": "{name} keeps you signed in. It is deleted when you sign out and lasts at most {lifetime}.",
   "legal.privacy.cookies.pre": "{name} protects the sign-in and sign-up forms against forged requests. It lasts {lifetime}.",
   "legal.privacy.cookies.lang": "{name} remembers the language you chose in the language menu. It lasts {lifetime}.",
+
+  "legal.privacy.analytics.title": "Web analytics",
+  "legal.privacy.analytics.text": "We use Matomo, hosted by the operator at <code>{host}</code>, to see how the pages of this website are used. It is not used when you approve an AI app, nor on pages that answer a form. For a counted page, Matomo receives: the address of the page without anything after a question mark or #, its title, the address of the page on another website that you came from (also without that part; nothing when you came from this site), clicks on downloads and on links to other websites, the time, how fast the page loaded, your browser, operating system, type of device, screen size and language, and your IP address. Whether Matomo stores the IP address in full, shortened or not at all, and how long it keeps this data, depends on how the operator has set up Matomo.",
+  "legal.privacy.analytics.cookies": "Matomo sets its own cookies for this website, which scripts on the page can read. By default these are <code>_pk_id</code> (a random visitor number, 13 months), <code>_pk_ses</code> (the current visit, 30 minutes) and, if you came from another website, <code>_pk_ref</code> (which one, 6 months); each name ends with a code for this site. Matomo can be set up to use no cookies.",
 
   "legal.privacy.children.title": "Children",
   "legal.privacy.children.text": "{app} is not meant for children. You must be at least 16 years old to use it. If you think a child has created an account, write to us and we will delete it.",

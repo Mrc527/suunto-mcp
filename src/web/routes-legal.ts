@@ -11,7 +11,7 @@ import { page, type WebContext } from "./context.js";
 import { html, type SafeHtml } from "./html.js";
 import { HTML_LANG, locale, t, th, tn, type MessageKey } from "./i18n/index.js";
 import { CONTACT_EMAIL, LEGAL_UPDATED, OPERATOR_NAME } from "./operator.js";
-import { LANGUAGE_COOKIE_DAYS, PRE_CSRF_HOURS } from "./session.js";
+import { LANGUAGE_COOKIE_DAYS, locals, PRE_CSRF_HOURS } from "./session.js";
 
 /** Suunto's website (the terms of use point to it). */
 const SUUNTO_URL = "https://www.suunto.com";
@@ -46,7 +46,7 @@ export function legalRoutes(ctx: WebContext): Router {
     page(
       req,
       res,
-      { title: t(title) },
+      { title: t(title), track: title === "legal.privacy.title" ? "/privacy" : "/terms" },
       html`<article class="legal">
         <div class="page-title">
           <h1>${t(title)}</h1>
@@ -78,13 +78,15 @@ export function legalRoutes(ctx: WebContext): Router {
       html`<ul>${items.map((item) => (Array.isArray(item) ? html`<li>${th(item[0], { ...params, ...item[1] })}</li>` : html`<li>${th(item, params)}</li>`))}</ul>`;
     const settings = ctx.store.getSettings();
     const cookie = (name: string) => html`<code>${name}</code>`;
+    // With web analytics on, the texts that say there is none give way to ones that describe it.
+    const matomo = locals(res).analytics?.matomo;
 
     const sections: Section[] = [
       { id: "controller", title: "legal.privacy.controller.title", body: html`${p("legal.privacy.controller.text")}${p("legal.privacy.controller.contact")}` },
       {
         id: "data",
         title: "legal.privacy.data.title",
-        body: html`${p("legal.privacy.data.lead")}${ul(
+        body: html`${p(matomo ? "legal.privacy.data.leadAnalytics" : "legal.privacy.data.lead")}${ul(
           "legal.privacy.data.account",
           "legal.privacy.data.request",
           "legal.privacy.data.invite",
@@ -100,7 +102,7 @@ export function legalRoutes(ctx: WebContext): Router {
       {
         id: "legal-bases",
         title: "legal.privacy.bases.title",
-        body: html`${p("legal.privacy.bases.lead")}${ul("legal.privacy.bases.contract", "legal.privacy.bases.health", "legal.privacy.bases.interest", "legal.privacy.bases.law")}`,
+        body: html`${p("legal.privacy.bases.lead")}${ul("legal.privacy.bases.contract", "legal.privacy.bases.health", "legal.privacy.bases.interest", ...(matomo ? ["legal.privacy.bases.analytics" as const] : []), "legal.privacy.bases.law")}`,
       },
       {
         id: "retention",
@@ -129,8 +131,9 @@ export function legalRoutes(ctx: WebContext): Router {
           "legal.privacy.recipients.apps",
           "legal.privacy.recipients.hosting",
           "legal.privacy.recipients.admin",
+          ...(matomo ? [["legal.privacy.recipients.matomo", { host: new URL(matomo.url).host }] as [MessageKey, Params]] : []),
           "legal.privacy.recipients.authorities",
-        )}${p("legal.privacy.recipients.noTracking")}`,
+        )}${p(matomo ? "legal.privacy.recipients.analytics" : "legal.privacy.recipients.noTracking")}`,
       },
       { id: "transfers", title: "legal.privacy.transfers.title", body: p("legal.privacy.transfers.text") },
       {
@@ -153,16 +156,25 @@ export function legalRoutes(ctx: WebContext): Router {
       {
         id: "cookies",
         title: "legal.privacy.cookies.title",
-        body: html`${p("legal.privacy.cookies.lead")}${ul(
+        body: html`${p(matomo ? "legal.privacy.cookies.leadAnalytics" : "legal.privacy.cookies.lead")}${ul(
           ["legal.privacy.cookies.session", { name: cookie(ctx.cookies.session), lifetime: tn("legal.duration.days", settings.sessionTtlDays) }],
           ["legal.privacy.cookies.pre", { name: cookie(ctx.cookies.pre), lifetime: tn("legal.duration.hours", PRE_CSRF_HOURS) }],
           ["legal.privacy.cookies.lang", { name: cookie(ctx.cookies.lang), lifetime: tn("legal.duration.days", LANGUAGE_COOKIE_DAYS) }],
         )}`,
       },
+      ...(matomo
+        ? [
+            {
+              id: "analytics",
+              title: "legal.privacy.analytics.title" as const,
+              body: html`${p("legal.privacy.analytics.text", { host: new URL(matomo.url).host })}${p("legal.privacy.analytics.cookies")}`,
+            },
+          ]
+        : []),
       { id: "children", title: "legal.privacy.children.title", body: p("legal.privacy.children.text") },
       { id: "changes", title: "legal.privacy.changes.title", body: p("legal.privacy.changes.text") },
     ];
-    render(req, res, "legal.privacy.title", "legal.privacy.intro", sections, th("legal.seeTerms"));
+    render(req, res, "legal.privacy.title", matomo ? "legal.privacy.introAnalytics" : "legal.privacy.intro", sections, th("legal.seeTerms"));
   });
 
   r.get("/terms", (req, res) => {

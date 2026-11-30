@@ -51,7 +51,7 @@ export function homeRoutes(ctx: WebContext): Router {
     page(
       req,
       res,
-      { title: t("home.title"), description: t("home.description"), wide: true },
+      { title: t("home.title"), description: t("home.description"), wide: true, track: "/" },
       html`<div class="home">
         ${hero(buttons)}
         ${videoSection()}
@@ -59,7 +59,7 @@ export function homeRoutes(ctx: WebContext): Router {
         ${examplesSection()}
         ${howSection(mode, ctx.mcpUrl.href)}
         ${privacySection()}
-        ${faqSection()}
+        ${faqSection(!!locals(res).analytics)}
         ${ctaSection(mode, buttons)}
       </div>`,
     );
@@ -194,7 +194,7 @@ function privacySection(): SafeHtml {
   </section>`;
 }
 
-function faqSection(): SafeHtml {
+function faqSection(analytics: boolean): SafeHtml {
   const qa = (q: MessageKey, a: SafeHtml | string) => html`<details><summary>${t(q)}</summary><p>${a}</p></details>`;
   return html`<section class="home-section home-faq" id="faq" aria-labelledby="home-faq-title">
     <div class="home-head">
@@ -207,7 +207,7 @@ function faqSection(): SafeHtml {
       ${qa("home.faq.suuntoPassword.q", t("home.faq.suuntoPassword.a"))}
       ${qa("home.faq.changes.q", t("home.faq.changes.a"))}
       ${qa("home.faq.medical.q", t("home.faq.medical.a"))}
-      ${qa("home.faq.data.q", th("home.faq.data.a"))}
+      ${qa("home.faq.data.q", th(analytics ? "home.faq.data.aAnalytics" : "home.faq.data.a"))}
       ${qa("home.faq.apps.q", t("home.faq.apps.a"))}
       ${qa("home.faq.operator.q", t("home.faq.operator.a"))}
     </div>

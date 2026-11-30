@@ -16,6 +16,7 @@ export default {
 
   "legal.privacy.title": "隐私政策",
   "legal.privacy.intro": "本政策说明 {app} 会存储你的哪些信息、为什么存储、存储多久，以及还有谁会收到你的数据。简而言之：我们只保留服务所需的数据，你的 Suunto 密码永远不会到达此服务器，你的 Suunto 令牌会加密存储，你的运动记录和健康数据不会被存储。",
+  "legal.privacy.introAnalytics": "本政策说明 {app} 会存储你的哪些信息、为什么存储、存储多久，以及还有谁会收到你的数据。简而言之：除<a href=\"#analytics\">网站分析</a>外，我们只保留服务所需的数据，你的 Suunto 密码永远不会到达此服务器，你的 Suunto 令牌会加密存储，你的运动记录和健康数据不会被存储。",
 
   "legal.privacy.controller.title": "谁对你的数据负责",
   "legal.privacy.controller.text": "{site} 上的 {app} 由瑞士卢加诺（Lugano）的 {operator} 运营。{operator} 对你的个人数据负责，是瑞士《联邦数据保护法》（FADP）以及（在适用时）欧盟《通用数据保护条例》（GDPR）所指的数据控制者。",
@@ -23,6 +24,7 @@ export default {
 
   "legal.privacy.data.title": "我们存储哪些数据及原因",
   "legal.privacy.data.lead": "我们只存储服务运行所需的数据：",
+  "legal.privacy.data.leadAnalytics": "除<a href=\"#analytics\">网站分析</a>外，我们只存储服务运行所需的数据：",
   "legal.privacy.data.account": "<strong>你的账户。</strong>你的电子邮件地址以及你为 {app} 设置的密码。密码仅以 scrypt 哈希值的形式存储，因此我们无法看到它。我们还会存储你创建账户和上次登录的时间，以及账户是否已停用、是否为管理员账户。我们需要这些信息来为你提供账户并保障其安全。",
   "legal.privacy.data.request": "<strong>你的访问申请。</strong>如果你申请访问，我们会存储你写给管理员的留言，以便管理员做出决定。你的申请获批后，该留言即被删除。如果本服务设置了邮件服务器，并且管理员没有关闭电子邮件通知，你的电子邮件地址和这条留言还会通过电子邮件发送给管理员（参见“谁会收到你的数据”）。你的申请获批后，如果本服务设置了邮件服务器，你会在你的电子邮件地址收到一封欢迎电子邮件，语言与你提交申请时使用的语言相同（我们会将该语言保存在你的账户中）。",
   "legal.privacy.data.invite": "<strong>邀请码。</strong>如果你使用邀请码注册，该邀请会记录你的电子邮件地址以及你使用它的时间。",
@@ -42,6 +44,7 @@ export default {
   "legal.privacy.bases.contract": "<strong>合同</strong>（GDPR 第 6 条第 1 款 b 项）：提供你注册的服务，即你的账户、你的 Suunto 连接、你已连接的应用以及你的活动日志。",
   "legal.privacy.bases.health": "<strong>你的明确同意</strong>（GDPR 第 9 条第 2 款 a 项），适用于心率、睡眠和恢复等健康数据：当你连接 Suunto 账户并向 AI 应用询问这些数据时，即表示你给予了同意。你可以随时通过移除 Suunto 连接来撤回同意。",
   "legal.privacy.bases.interest": "<strong>正当利益</strong>（GDPR 第 6 条第 1 款 f 项）：保障服务的安全和正常运行，包括限制重复尝试、服务器日志、备份以及防范滥用。",
+  "legal.privacy.bases.analytics": "<strong>正当利益</strong>（GDPR 第 6(1)(f) 条）：统计访问量并了解本网站页面的使用情况（见<a href=\"#analytics\">网站分析</a>）。",
   "legal.privacy.bases.law": "<strong>法律义务</strong>（GDPR 第 6 条第 1 款 c 项）：当法律要求我们保留或提供数据时。",
 
   "legal.privacy.retention.title": "我们保留数据的时间",
@@ -62,8 +65,10 @@ export default {
   "legal.privacy.recipients.apps": "<strong>你连接的 AI 应用。</strong>你批准的每个应用（例如 Anthropic 的 Claude 或 OpenAI 的 ChatGPT）都会收到它所请求的运动、健康、路线和兴趣点数据，以及其操作的结果。该应用如何处理这些数据，受其自己的条款和隐私政策以及你在该应用中的设置约束。我们对此无法控制。",
   "legal.privacy.recipients.hosting": "<strong>我们的托管服务提供商。</strong>{app} 运行在向云托管服务提供商租用的服务器上。该提供商为我们存储数据，不得将其用于自身目的。",
   "legal.privacy.recipients.admin": "<strong>管理员。</strong>{app} 的管理员可以看到账户列表，其中包括电子邮件地址、状态、是否已连接 Suunto、上次登录时间、过去 7 天的工具调用次数，以及访问申请中的留言。管理页面永远不会显示你的 Suunto 令牌或你的 Suunto 数据。如果本服务设置了邮件服务器，并且管理员没有关闭有关访问申请的电子邮件通知（通知默认是打开的），管理员还会通过电子邮件收到每个新申请的电子邮件地址和留言。这些电子邮件通过本服务的邮件服务器发送。",
+  "legal.privacy.recipients.matomo": "<strong>Matomo</strong>（位于 <code>{host}</code>，由运营者运行）：<a href=\"#analytics\">网站分析</a>中所述的访问数据。",
   "legal.privacy.recipients.authorities": "<strong>主管机关</strong>，仅在法律要求时。",
   "legal.privacy.recipients.noTracking": "我们不使用任何分析、广告或跟踪服务，这些页面也不会从其他网站载入任何内容。",
+  "legal.privacy.recipients.analytics": "我们不使用任何广告服务。为统计访问量，我们使用网站分析工具 Matomo（见<a href=\"#analytics\">网站分析</a>）。除 Matomo 外，这些页面不会从其他网站载入任何内容。",
 
   "legal.privacy.transfers.title": "在其他国家或地区处理的数据",
   "legal.privacy.transfers.text": "{app} 存储的数据保存在其服务器和备份中，位于托管服务提供商处。Suunto 和你连接的 AI 应用可能会在其他国家或地区处理你的数据，包括美国。这是因为你选择了使用它们的服务。如果你申请访问，你的电子邮件地址和留言可能会通过电子邮件发送给管理员，申请获批后你还可能收到一封欢迎电子邮件，因此邮件服务器的提供商也可能会处理这些信息。它们的隐私政策说明了它们在何处处理数据以及如何保护数据。",
@@ -86,9 +91,14 @@ export default {
 
   "legal.privacy.cookies.title": "Cookie",
   "legal.privacy.cookies.lead": "{app} 只使用运行所必需的 Cookie，没有任何跟踪或广告 Cookie。这些 Cookie 只会发送到本网站，页面上的脚本无法读取它们，也不会与任何人共享。",
+  "legal.privacy.cookies.leadAnalytics": "{app} 本身只使用下列运行所必需的 Cookie。这些 Cookie 只会发送到本网站，页面上的脚本无法读取它们，也不会与任何人共享。没有任何广告 Cookie。关于网站分析使用的 Cookie，见<a href=\"#analytics\">网站分析</a>。",
   "legal.privacy.cookies.session": "{name} 让你保持登录状态。它会在你退出登录时被删除，最长保留 {lifetime}。",
   "legal.privacy.cookies.pre": "{name} 保护登录和注册表单，防范伪造请求。它的有效期为 {lifetime}。",
   "legal.privacy.cookies.lang": "{name} 会记住你在语言菜单中选择的语言。它的有效期为 {lifetime}。",
+
+  "legal.privacy.analytics.title": "网站分析",
+  "legal.privacy.analytics.text": "我们使用由运营者托管在 <code>{host}</code> 的 Matomo，以了解本网站页面的使用情况。在你批准 AI 应用时，以及在回应表单提交的页面上，不会使用它。对于被统计的页面，Matomo 会收到：页面地址（不含问号或 # 之后的任何内容）、页面标题、你来自的其他网站页面的地址（同样不含上述部分；若来自本网站则不发送）、对下载和指向其他网站链接的点击、时间、页面载入速度、你的浏览器、操作系统、设备类型、屏幕尺寸和语言，以及你的 IP 地址。Matomo 是完整保存、缩短后保存还是不保存 IP 地址，以及这些数据保留多久，取决于运营者对 Matomo 的设置。",
+  "legal.privacy.analytics.cookies": "Matomo 会为本网站设置自己的 Cookie，页面上的脚本可以读取它们。默认包括 <code>_pk_id</code>（随机的访客编号，13 个月）、<code>_pk_ses</code>（本次访问，30 分钟），如果你来自其他网站，还有 <code>_pk_ref</code>（来自哪个网站，6 个月）；每个名称末尾带有代表本网站的代码。Matomo 也可以设置为不使用任何 Cookie。",
 
   "legal.privacy.children.title": "儿童",
   "legal.privacy.children.text": "{app} 不面向儿童。你必须年满 16 周岁才能使用。如果你认为有儿童创建了账户，请联系我们，我们会将其删除。",

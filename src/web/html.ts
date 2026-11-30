@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { ANALYTICS_VERSION, type PageAnalytics } from "./analytics.js";
 import { APP_CSS, APP_JS } from "./assets.js";
 import { clientMessages, HTML_LANG, LOCALE_NAMES, LOCALES, locale, t, th, type Locale } from "./i18n/index.js";
 import { brandMark, glyph, initials } from "./icons.js";
@@ -58,6 +59,12 @@ export interface LayoutOptions {
   languages?: Record<Locale, string>;
   /** <meta name="description"> (start page). */
   description?: string;
+  /** Set on tracked pages only (web analytics on). */
+  analytics?: PageAnalytics;
+}
+
+function analyticsScript({ matomo, pageUrl }: PageAnalytics): SafeHtml {
+  return html`\n<script src="/static/analytics.js?v=${ANALYTICS_VERSION}" defer data-tracker="${matomo.url}" data-js="${matomo.js}" data-php="${matomo.php}" data-site="${matomo.siteId}" data-page="${pageUrl}"></script>`;
 }
 
 /** The round profile mark: the initials of the e-mail address. */
@@ -124,7 +131,7 @@ export function layout(opts: LayoutOptions, body: SafeHtml): string {
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <link rel="stylesheet" href="/static/app.css?v=${ASSET_VERSION}">
-<script src="/static/app.js?v=${ASSET_VERSION}" defer></script>
+<script src="/static/app.js?v=${ASSET_VERSION}" defer></script>${render(opts.analytics && analyticsScript(opts.analytics))}
 </head>
 <body data-i18n="${escapeHtml(JSON.stringify(clientMessages()))}">
 <header class="topbar">
