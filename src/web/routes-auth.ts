@@ -4,7 +4,7 @@
 
 import express, { type Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import { bool, page, str, type WebContext } from "./context.js";
+import { bool, page, SIGNED_OUT, str, type WebContext } from "./context.js";
 import { burnPasswordCheck, hashPassword, verifyPassword } from "./crypto.js";
 import { html } from "./html.js";
 import { locale, t, th, tn, type Locale } from "./i18n/index.js";
@@ -289,7 +289,7 @@ export function authRoutes(ctx: WebContext): Router {
     const s = locals(res).session;
     if (s && csrfOk(req, res, ctx.cookies)) ctx.store.deleteSession(s.idHash);
     setCookie(res, ctx.cookies.clear(ctx.cookies.session));
-    res.redirect(303, "/");
+    res.redirect(303, locals(res).analytics?.matomo.userId ? `/?m=${SIGNED_OUT}` : "/");
   });
 
   return r;

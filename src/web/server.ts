@@ -401,7 +401,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
       (header) => parseCookies(header)[cookies.lang],
     ),
   );
-  app.use(sessionMiddleware(store, cookies));
+  app.use(sessionMiddleware(store, cookies, opts.matomo?.userId === true));
   const { matomo } = opts;
   if (matomo) {
     const analytics = { matomo, siteUrl: publicUrl.href.replace(/\/+$/, "") };

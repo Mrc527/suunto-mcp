@@ -215,7 +215,7 @@ describe("the caller's IP address", () => {
         throw new Error(`refused: ${body}`);
       },
     });
-    for (const ip of ["::ffff:192.0.2.4", "fe80::1%en0", "2001:db8::7"]) analytics.toolCall({ id: "u", demo: false }, "a", true, 1, ip);
+    for (const ip of ["::ffff:192.0.2.4", "fe80::1%en0", "2001:db8::7"]) analytics.toolCall({ id: "u", email: "u@example.com", demo: false }, "a", true, 1, ip);
     await settle();
     await analytics.close();
     expect(bodies.map((b) => new URLSearchParams(b).get("cip"))).toEqual(["192.0.2.4", "fe80::1", "2001:db8::7"]);
@@ -418,7 +418,7 @@ describe("without the web server (stdio)", () => {
 });
 
 describe("delivery", () => {
-  const user = { id: "user-1", demo: false };
+  const user = { id: "user-1", email: "user-1@example.com", demo: false };
   const masterKey = randomBytes(32);
   const make = (send: HitSender, extra: Partial<McpAnalyticsOptions> = {}) => {
     const logs: string[] = [];

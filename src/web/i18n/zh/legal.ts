@@ -47,6 +47,8 @@ export default {
   "legal.privacy.bases.interest": "<strong>正当利益</strong>（GDPR 第 6 条第 1 款 f 项）：保障服务的安全和正常运行，包括限制重复尝试、服务器日志、备份以及防范滥用。",
   "legal.privacy.bases.analytics": "<strong>正当利益</strong>（GDPR 第 6(1)(f) 条）：统计访问量并了解本网站页面的使用情况（见<a href=\"#analytics\">网站分析</a>）。",
   "legal.privacy.bases.analyticsMcp": "<strong>正当利益</strong>（GDPR 第 6(1)(f) 条）：统计访问量，并了解本网站页面以及通过 AI 应用使用本服务的情况（见<a href=\"#analytics\">网站分析</a>）。",
+  "legal.privacy.bases.analyticsUserId": "<strong>正当利益</strong>（GDPR 第 6(1)(f) 条）：统计访问量，了解本网站页面的使用情况，并知道是哪个账户在登录状态下访问了这些页面（见<a href=\"#analytics\">网站分析</a>）。",
+  "legal.privacy.bases.analyticsMcpUserId": "<strong>正当利益</strong>（GDPR 第 6(1)(f) 条）：统计访问量，了解本网站页面以及通过 AI 应用使用本服务的情况，并知道是哪个账户在使用（见<a href=\"#analytics\">网站分析</a>）。",
   "legal.privacy.bases.law": "<strong>法律义务</strong>（GDPR 第 6 条第 1 款 c 项）：当法律要求我们保留或提供数据时。",
 
   "legal.privacy.retention.title": "我们保留数据的时间",
@@ -103,6 +105,8 @@ export default {
   "legal.privacy.analytics.textMcp": "我们使用由运营者托管在 <code>{host}</code> 的 Matomo，以了解本网站页面的使用情况。你批准 AI 应用的页面，以及回应表单提交的页面，不会被统计。对于被统计的页面，Matomo 会收到：页面地址（不含问号或 # 之后的任何内容）、页面标题、你来自的其他网站页面的地址（同样不含上述部分；若来自本网站则不发送）、对下载和指向其他网站链接的点击、时间、页面载入速度、你的浏览器、操作系统、设备类型、屏幕尺寸和语言，以及你的 IP 地址。Matomo 是完整保存、缩短后保存还是不保存 IP 地址，以及这些数据保留多久，取决于运营者对 Matomo 的设置。",
   "legal.privacy.analytics.cookies": "Matomo 会为本网站设置自己的 Cookie，页面上的脚本可以读取它们。默认包括 <code>_pk_id</code>（随机的访客编号，13 个月）、<code>_pk_ses</code>（本次访问，30 分钟），如果你来自其他网站，还有 <code>_pk_ref</code>（来自哪个网站，6 个月）；每个名称末尾带有代表本网站的代码。Matomo 也可以设置为不使用任何 Cookie。",
   "legal.privacy.analytics.mcp": "<strong>通过 AI 应用的使用。</strong>Matomo 还会统计通过 AI 应用使用 {app} 的情况。这些事件由本服务器自行发送，且不会为此设置任何 Cookie。对于 AI 应用的每一次操作（一次工具调用），Matomo 会收到工具名称、是否成功、耗时和时间。当 AI 应用开始使用本服务时，Matomo 会收到该应用自称的名称和时间。每个事件都带有本服务的同一个固定地址，以及一个代表你账户、看似随机的编号。服务器使用密钥计算该编号：它不包含你的电子邮件地址或账户标识，但借助该密钥可以将其与你的账户对应起来。Matomo 不会收到应用请求的内容或得到的回答，也不会收到错误消息。演示账户不计入统计。在此删除账户不会从 Matomo 中删除这些事件；Matomo 保留它们多久取决于运营者的设置。",
+  "legal.privacy.analytics.userId": "<strong>你的电子邮件地址。</strong>对于你在登录状态下打开的每个页面，以及 Matomo 统计的这类页面上的每次点击，Matomo 还会收到你的 {app} 账户的电子邮件地址。这会在 Matomo 中把这些访问与你的账户关联起来，Matomo 还可能把你登录前刚访问的页面也算入其中：任何能查看 Matomo 统计数据的人都能看到你的账户在何时访问了哪些页面。这属于个人数据。你退出登录后打开的页面以及演示账户的页面不带电子邮件地址。在此删除账户不会从 Matomo 中删除这些访问记录；Matomo 保留它们多久取决于运营者的设置。",
+  "legal.privacy.analytics.mcpUserId": "<strong>通过 AI 应用的使用。</strong>Matomo 还会统计通过 AI 应用使用 {app} 的情况。这些事件由本服务器自行发送，且不会为此设置任何 Cookie。对于 AI 应用的每一次操作（一次工具调用），Matomo 会收到工具名称、是否成功、耗时和时间。当 AI 应用开始使用本服务时，Matomo 会收到该应用自称的名称和时间。每个事件都带有本服务的同一个固定地址、你的 {app} 账户的电子邮件地址，以及服务器使用密钥根据你的账户计算出的一个编号。电子邮件地址会在 Matomo 中把这些事件与你的账户关联起来：任何能查看 Matomo 统计数据的人都能看到你的账户在何时通过哪些应用使用了哪些工具。这属于个人数据。Matomo 不会收到应用请求的内容或得到的回答，也不会收到错误消息。演示账户不计入统计。在此删除账户不会从 Matomo 中删除这些事件；Matomo 保留它们多久取决于运营者的设置。",
   "legal.privacy.analytics.mcpNoIp": "对于这些事件，Matomo 不会收到你或该应用的 IP 地址：它看到的是本服务器的 IP 地址。",
   "legal.privacy.analytics.mcpIp": "Matomo 还会随每个事件收到 AI 应用请求所来自的 IP 地址。对于从其提供商服务器连接的托管 AI 应用，这是提供商的地址；对于从你自己的设备连接的应用，这就是你的 IP 地址。Matomo 可以据此推测位置。Matomo 是完整保存、缩短后保存还是不保存 IP 地址，取决于运营者对 Matomo 的设置。",
 

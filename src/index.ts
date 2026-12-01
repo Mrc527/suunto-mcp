@@ -40,7 +40,8 @@ Usage:
                                      website pages (off by default): MATOMO_SITE_ID, MATOMO_URL,
                                      MATOMO_JS, MATOMO_PHP; MATOMO_TRACK_MCP=true (with an optional MATOMO_TOKEN for IP
                                      addresses) also reports
-                                     the use of the MCP endpoint.
+                                     the use of the MCP endpoint; MATOMO_USER_ID=true sends the
+                                     sign-in email address as Matomo User ID.
   suunto-mcp --help | --version
 
 Suunto app keys (your app in the Suunto API Zone, https://apizone.suunto.com):
