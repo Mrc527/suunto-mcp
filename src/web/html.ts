@@ -65,8 +65,8 @@ export interface LayoutOptions {
   analytics?: PageAnalytics;
 }
 
-function analyticsScript({ matomo, pageUrl }: PageAnalytics): SafeHtml {
-  return html`\n<script src="/static/analytics.js?v=${ANALYTICS_VERSION}" defer data-tracker="${matomo.url}" data-js="${matomo.js}" data-php="${matomo.php}" data-site="${matomo.siteId}" data-page="${pageUrl}"></script>`;
+function analyticsScript({ matomo, pageUrl, userId, newVisit }: PageAnalytics): SafeHtml {
+  return html`\n<script src="/static/analytics.js?v=${ANALYTICS_VERSION}" defer data-tracker="${matomo.url}" data-js="${matomo.js}" data-php="${matomo.php}" data-site="${matomo.siteId}" data-page="${pageUrl}"${userId ? html` data-uid="${userId}"` : ""}${newVisit ? raw(' data-new-visit="1"') : ""}></script>`;
 }
 
 /** The round profile mark: the initials of the e-mail address. */

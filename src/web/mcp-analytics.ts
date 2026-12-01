@@ -5,7 +5,7 @@
 
 import { createHmac, hkdfSync, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
-import type { MatomoSettings } from "./analytics.js";
+import { matomoUserId, type MatomoSettings } from "./analytics.js";
 
 /** Hits waiting to be sent; when full, the oldest is dropped. */
 export const MAX_QUEUED_HITS = 200;
@@ -93,7 +93,7 @@ function ipAddress(value: unknown): string | undefined {
 }
 
 /** Who a hit is about. Demo accounts are not counted: they are not real use. */
-type Account = { id: string; demo: boolean };
+type Account = { id: string; email: string; demo: boolean };
 
 export interface McpAnalyticsOptions {
   matomo: MatomoSettings;
@@ -146,6 +146,7 @@ export class McpAnalytics {
     const id = this.visitorId(user.id);
     const { token } = this.opts.matomo;
     const ip = token ? ipAddress(clientIp) : undefined;
+    const uid = this.opts.matomo.userId ? matomoUserId(user) : undefined;
     const hit = new URLSearchParams({
       idsite: this.opts.matomo.siteId,
       rec: "1",
@@ -156,6 +157,8 @@ export class McpAnalytics {
       _id: id,
       // Without cid Matomo may join visitors with the same IP and user agent, here all of them.
       cid: id,
+      // With enable_userid_overwrites_visitorid (Matomo's default) uid replaces _id and cid; they stay for instances without it.
+      ...(uid ? { uid } : {}),
       ...event,
       // Matomo takes cip only with a token; both travel in the body, never in the address.
       ...(token && ip ? { cip: ip, token_auth: token } : {}),

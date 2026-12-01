@@ -52,6 +52,8 @@ services:
       MATOMO_TRACK_MCP: ${MATOMO_TRACK_MCP:-}
       # Optional secret: with it, those events also carry the IP address of the MCP request.
       MATOMO_TOKEN: ${MATOMO_TOKEN:-}
+      # true sends the sign-in email address as Matomo User ID (signed-in pages, MCP events).
+      MATOMO_USER_ID: ${MATOMO_USER_ID:-}
     volumes:
       - data:/data
 

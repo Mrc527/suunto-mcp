@@ -82,6 +82,10 @@ export function legalRoutes(ctx: WebContext): Router {
     const matomo = locals(res).analytics?.matomo;
     const mcp = matomo?.trackMcp === true;
     const sendsIp = mcp && matomo?.token !== undefined;
+    const uid = matomo?.userId === true;
+    const basis: MessageKey = mcp
+      ? uid ? "legal.privacy.bases.analyticsMcpUserId" : "legal.privacy.bases.analyticsMcp"
+      : uid ? "legal.privacy.bases.analyticsUserId" : "legal.privacy.bases.analytics";
 
     const sections: Section[] = [
       { id: "controller", title: "legal.privacy.controller.title", body: html`${p("legal.privacy.controller.text")}${p("legal.privacy.controller.contact")}` },
@@ -104,7 +108,7 @@ export function legalRoutes(ctx: WebContext): Router {
       {
         id: "legal-bases",
         title: "legal.privacy.bases.title",
-        body: html`${p("legal.privacy.bases.lead")}${ul("legal.privacy.bases.contract", "legal.privacy.bases.health", "legal.privacy.bases.interest", ...(matomo ? [mcp ? ("legal.privacy.bases.analyticsMcp" as const) : ("legal.privacy.bases.analytics" as const)] : []), "legal.privacy.bases.law")}`,
+        body: html`${p("legal.privacy.bases.lead")}${ul("legal.privacy.bases.contract", "legal.privacy.bases.health", "legal.privacy.bases.interest", ...(matomo ? [basis] : []), "legal.privacy.bases.law")}`,
       },
       {
         id: "retention",
@@ -169,7 +173,7 @@ export function legalRoutes(ctx: WebContext): Router {
             {
               id: "analytics",
               title: "legal.privacy.analytics.title" as const,
-              body: html`${p(mcp ? "legal.privacy.analytics.textMcp" : "legal.privacy.analytics.text", { host: new URL(matomo.url).host })}${p("legal.privacy.analytics.cookies")}${mcp ? html`${p("legal.privacy.analytics.mcp")}${p(sendsIp ? "legal.privacy.analytics.mcpIp" : "legal.privacy.analytics.mcpNoIp")}` : ""}`,
+              body: html`${p(mcp ? "legal.privacy.analytics.textMcp" : "legal.privacy.analytics.text", { host: new URL(matomo.url).host })}${uid ? p("legal.privacy.analytics.userId") : ""}${p("legal.privacy.analytics.cookies")}${mcp ? html`${p(uid ? "legal.privacy.analytics.mcpUserId" : "legal.privacy.analytics.mcp")}${p(sendsIp ? "legal.privacy.analytics.mcpIp" : "legal.privacy.analytics.mcpNoIp")}` : ""}`,
             },
           ]
         : []),

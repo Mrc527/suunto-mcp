@@ -24,6 +24,10 @@ export interface WebLocals {
   accessRequests?: number;
   /** Web analytics, when on: the tracker and this site's address without a trailing slash. */
   analytics?: { matomo: MatomoSettings; siteUrl: string };
+  /** The browser sent a session cookie that no longer signs in (signed out elsewhere, account disabled or deleted). */
+  sessionEnded?: true;
+  /** With MATOMO_USER_ID: the Set-Cookie that clears that cookie, left for the first tracked page to send. */
+  clearEnded?: string;
 }
 
 export function locals(res: Response): WebLocals {
@@ -87,7 +91,8 @@ export function setCookie(res: Response, cookie: string): void {
   appendCookie(res, cookie);
 }
 
-export function sessionMiddleware(store: Store, cookies: Cookies): RequestHandler {
+/** `keepEnded` (MATOMO_USER_ID): leave a stale session cookie for page() to clear, see clearEnded. */
+export function sessionMiddleware(store: Store, cookies: Cookies, keepEnded = false): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
     const jar = parseCookies(req.headers.cookie);
     const l = locals(res);
@@ -98,8 +103,13 @@ export function sessionMiddleware(store: Store, cookies: Cookies): RequestHandle
       if (session) {
         l.session = session;
         if (session.user.isAdmin) l.accessRequests = store.countAccessRequests();
+      } else {
+        l.sessionEnded = true;
+        const clear = cookies.clear(cookies.session);
+        // A redirect on the way (to the sign-in page, say) would otherwise lose that the session ended.
+        if (keepEnded) l.clearEnded = clear;
+        else appendCookie(res, clear);
       }
-      else appendCookie(res, cookies.clear(cookies.session));
     }
     next();
   };
