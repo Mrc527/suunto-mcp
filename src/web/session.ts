@@ -2,7 +2,7 @@
  * Browser sessions, CSRF protection and security headers for the web pages.
  */
 
-import type { NextFunction, Request, RequestHandler, Response } from "express";
+import express, { type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import type { MatomoSettings } from "./analytics.js";
 import { randomToken, safeEqual } from "./crypto.js";
@@ -126,6 +126,21 @@ export function preCsrf(res: Response, cookies: Cookies): string {
   }
   l.preCsrf = value;
   return value;
+}
+
+/**
+ * The parser for HTML form posts. Express 5 leaves req.body undefined when a request carries no
+ * form (another content type, or no body at all, as bots send): the handlers then see an empty
+ * form, which fails the CSRF check like any stale form, instead of crashing.
+ */
+export function formBody(limit = "64kb"): RequestHandler {
+  const parse = express.urlencoded({ extended: false, limit });
+  return (req, res, next) =>
+    parse(req, res, (error?: unknown) => {
+      if (error) return next(error);
+      if (req.body === null || typeof req.body !== "object") req.body = {};
+      next();
+    });
 }
 
 /** Validate the CSRF token of a form POST (session token when signed in, cookie otherwise). */

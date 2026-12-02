@@ -55,6 +55,9 @@ export default {
   "common.error.title": "Error",
   "common.error.somethingWrong": "Something went wrong",
   "common.error.tryAgain": "Please try again in a moment.",
+  "common.error.badRequestTitle": "This request could not be read",
+  "common.error.tooLarge": "What you sent is too large. Go back, shorten it and try again.",
+  "common.error.badRequest": "Your browser sent something this server cannot read. Go back, reload the page and try again.",
 
   // Buttons used on several pages
   "common.copy": "Copy",

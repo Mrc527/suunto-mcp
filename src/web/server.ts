@@ -261,6 +261,33 @@ function trustProxyValue(v: string | undefined): boolean | number | string {
   return v; // e.g. "loopback", "uniquelocal" or a list of addresses
 }
 
+/** Why a request body was refused by a parser (body-parser's error types and zlib's errors). */
+type BodyProblem = "parse" | "tooLarge" | "charset" | "encoding" | "other";
+
+function bodyProblem(error: { type?: unknown; code?: unknown }): BodyProblem {
+  if (error.type === "entity.parse.failed") return "parse";
+  if (error.type === "entity.too.large" || error.type === "parameters.too.many") return "tooLarge";
+  if (error.type === "charset.unsupported") return "charset";
+  // A body that is not the gzip (or deflate, br) its header says.
+  if (error.type === "encoding.unsupported" || (typeof error.code === "string" && error.code.startsWith("Z_"))) return "encoding";
+  return "other";
+}
+
+/**
+ * What apps are told about a refused body, in English and in fixed words: the parser's own
+ * message can quote the request (a JSON syntax error repeats part of the body).
+ */
+const BODY_PROBLEM_TEXT: Record<BodyProblem, string> = {
+  parse: "The request body is not valid JSON. Send it again as valid JSON.",
+  tooLarge: "The request body is too large. Send a smaller request.",
+  charset: "The request body uses a character set this server does not read. Send it as UTF-8.",
+  encoding: "The request body is compressed in a way this server cannot read, or is damaged. Send it uncompressed.",
+  other: "The request could not be read. Send it again as UTF-8, uncompressed.",
+};
+
+/** Endpoints that answer apps in OAuth's JSON format (RFC 6749 5.2), not with pages. */
+const OAUTH_PATHS = /^\/(token|revoke|register)\/?$|^\/\.well-known\//;
+
 export interface WebApp {
   app: express.Express;
   ctx: WebContext;
@@ -432,16 +459,42 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
     }
     res.status(404).type("text").send("Not found");
   });
-  app.use((error: Error & { status?: number; statusCode?: number; expose?: boolean }, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((error: Error & { status?: number; statusCode?: number; type?: string; code?: unknown }, req: Request, res: Response, _next: NextFunction) => {
     const status = error.status ?? error.statusCode ?? 500;
-    if (status >= 400 && status < 500) {
-      // Client errors from body parsing (too large, malformed JSON or forms).
-      if (!res.headersSent) res.status(status).json({ error: "invalid_request", error_description: error.expose ? error.message : "Bad request" });
+    if (status >= 500) opts.log(`Unhandled error: ${redactForLog(error.message, [])}`);
+    if (res.headersSent) {
+      // The answer has started (a stream) and cannot become an error page. Left open, it would
+      // only end when the client gives up; closing it tells the client at once.
+      res.destroy();
       return;
     }
-    opts.log(`Unhandled error: ${redactForLog(error.message, [])}`);
-    if (res.headersSent) return;
-    if (_req.method === "GET" && (_req.headers.accept ?? "").includes("text/html")) {
+    if (status >= 400 && status < 500) {
+      // Client errors, mostly from the body parsers (too large, malformed JSON, an unknown
+      // charset or a damaged compressed body). Each caller gets them in its own format.
+      const problem = bodyProblem(error);
+      if (req.path === "/mcp" || req.path.startsWith("/mcp/")) {
+        // A JSON-RPC error, like the MCP SDK's own answers.
+        const code = problem === "parse" ? -32700 : -32600;
+        res.status(status).json({ jsonrpc: "2.0", error: { code, message: `${code === -32700 ? "Parse error" : "Invalid request"}: ${BODY_PROBLEM_TEXT[problem]}` }, id: null });
+        return;
+      }
+      if (OAUTH_PATHS.test(req.path)) {
+        res.status(status).json({ error: "invalid_request", error_description: BODY_PROBLEM_TEXT[problem] });
+        return;
+      }
+      // Everything else is a page or a form sent from one. Forms of the consent page are read
+      // before the app-wide security headers are set, so they are set here.
+      securityHeaders()(req, res, () => undefined);
+      page(
+        req,
+        res,
+        { title: t("common.error.badRequestTitle") },
+        html`<div class="sheet"><div class="sheet-head">${brandMark("lg")}<h1>${t("common.error.badRequestTitle")}</h1><p>${t(problem === "tooLarge" ? "common.error.tooLarge" : "common.error.badRequest")}</p></div><div class="center"><a class="button" href="/">${t("common.error.goHome")}</a></div></div>`,
+        status,
+      );
+      return;
+    }
+    if (req.method === "GET" && (req.headers.accept ?? "").includes("text/html")) {
       res
         .status(500)
         .type("html")

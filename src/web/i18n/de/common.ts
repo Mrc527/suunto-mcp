@@ -49,6 +49,9 @@ export default {
   "common.error.title": "Fehler",
   "common.error.somethingWrong": "Etwas ist schiefgelaufen",
   "common.error.tryAgain": "Bitte versuche es gleich noch einmal.",
+  "common.error.badRequestTitle": "Diese Anfrage konnte nicht gelesen werden",
+  "common.error.tooLarge": "Was du gesendet hast, ist zu groß. Geh zurück, kürze es und versuche es erneut.",
+  "common.error.badRequest": "Dein Browser hat etwas gesendet, das dieser Server nicht lesen kann. Geh zurück, lade die Seite neu und versuche es erneut.",
 
   "common.copy": "Kopieren",
 

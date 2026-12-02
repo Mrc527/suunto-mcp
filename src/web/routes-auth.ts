@@ -10,7 +10,7 @@ import { html } from "./html.js";
 import { locale, t, th, tn, type Locale } from "./i18n/index.js";
 import { brandMark, glyph } from "./icons.js";
 import { isEmail } from "./email.js";
-import { csrfOk, locals, preCsrf, safeNext, setCookie } from "./session.js";
+import { csrfOk, formBody, locals, preCsrf, safeNext, setCookie } from "./session.js";
 
 /** Whether a sign-in name looks like an email address (the same check as sign-up). */
 export { isEmail } from "./email.js";
@@ -38,7 +38,7 @@ export function signupAllowedFor(ctx: WebContext): { allowed: boolean; invite: b
 
 export function authRoutes(ctx: WebContext): Router {
   const r = express.Router();
-  const form = express.urlencoded({ extended: false, limit: "64kb" });
+  const form = formBody();
   const limiter = rateLimit({
     windowMs: 15 * 60_000,
     limit: 20,

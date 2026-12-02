@@ -5,14 +5,14 @@
 import express, { type NextFunction, type Request, type Response, type Router } from "express";
 import { ipKeyGenerator } from "express-rate-limit";
 import { BlockList, isIP } from "node:net";
-import { authorizationHandler, clientRegistrationHandler, InvalidRequestError, revocationHandler, tokenHandler } from "@modelcontextprotocol/server-legacy/auth";
+import { authorizationHandler, clientRegistrationHandler, InvalidClientError, InvalidRequestError, revocationHandler, tokenHandler } from "@modelcontextprotocol/server-legacy/auth";
 import { page, type WebContext } from "./context.js";
 import { ASSET_VERSION, escapeHtml as escapeAttr, html } from "./html.js";
 import { HTML_LANG, locale, t, th } from "./i18n/index.js";
 import { brandMark, glyph, serviceIcon } from "./icons.js";
 import { classifyReturn, displayName } from "./known-apps.js";
 import { SCOPE } from "./oauth.js";
-import { csrfOk, locals, securityHeaders, type SessionInfo } from "./session.js";
+import { csrfOk, formBody, locals, securityHeaders, type SessionInfo } from "./session.js";
 import type { PendingAuthorization } from "./store.js";
 
 /** Anthropic's published outbound ranges (Claude's connectors). */
@@ -75,6 +75,15 @@ function cors(_req: Request, res: Response, next: NextFunction): void {
   next();
 }
 
+/** A value encoded as in a form (RFC 6749 2.3.1), or undefined if it is not valid ("%E0%A4%A"). */
+function formDecode(value: string): string | undefined {
+  try {
+    return decodeURIComponent(value.replace(/\+/g, " "));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The SDK token/revocation handlers only read client credentials from the form body. Accept
  * HTTP Basic client authentication (client_secret_basic) by copying the credentials into the body.
@@ -86,12 +95,15 @@ function basicClientAuth(req: Request, _res: Response, next: NextFunction): void
     const decoded = Buffer.from(m[1]!, "base64").toString("utf8");
     const i = decoded.indexOf(":");
     if (i > 0) {
-      const id = decodeURIComponent(decoded.slice(0, i).replace(/\+/g, " "));
-      const secret = decodeURIComponent(decoded.slice(i + 1).replace(/\+/g, " "));
+      const id = formDecode(decoded.slice(0, i));
+      const secret = formDecode(decoded.slice(i + 1));
       const body = req.body as Record<string, unknown>;
-      if (body.client_id === undefined || body.client_id === id) {
-        body.client_id = id;
-        body.client_secret = secret;
+      // Credentials that cannot be decoded are left out: the token endpoint then refuses the client.
+      if (id !== undefined && secret !== undefined) {
+        if (body.client_id === undefined || body.client_id === id) {
+          body.client_id = id;
+          body.client_secret = secret;
+        }
       }
     }
   }
@@ -141,7 +153,7 @@ export function oauthRoutes(ctx: WebContext): Router {
   );
 
   // Consent page ---------------------------------------------------------------------------
-  const form = express.urlencoded({ extended: false, limit: "16kb" });
+  const form = formBody("16kb");
 
   /**
    * The consent request is gone (it expired, or was already answered and cleaned up). This router
@@ -159,13 +171,29 @@ export function oauthRoutes(ctx: WebContext): Router {
   };
 
   /**
+   * The app that asked, or undefined when it is unknown now. The client metadata document of an
+   * app whose client_id is a URL is kept only in memory until someone approves the app, so after
+   * a restart it is fetched again, and that fails while the app's host is down. The page then
+   * names where the answer goes, as for an app that was deleted, and the person still decides.
+   * Other errors (the database) are real errors.
+   */
+  const clientOf = async (pending: PendingAuthorization) => {
+    try {
+      return await provider.clientsStore.getClient(pending.clientId);
+    } catch (error) {
+      if (error instanceof InvalidClientError) return undefined;
+      throw error;
+    }
+  };
+
+  /**
    * The consent page. Where the answer goes decides what it says: a recognized AI app (by host),
    * an app on this device (localhost or an app's own scheme), or an unknown web address, which
    * gets a warning and a box to tick before Allow works (so a link someone sent cannot get a quick
    * "Allow"). `error` is shown when that box was not ticked.
    */
   const consentPage = async (req: Request, res: Response, s: SessionInfo, pending: PendingAuthorization, error?: string) => {
-    const client = await provider.clientsStore.getClient(pending.clientId);
+    const client = await clientOf(pending);
     const redirectOrigin = new URL(pending.redirectUri).origin;
     // Chrome applies form-action to the redirect that follows the form POST.
     securityHeaders(redirectOrigin.startsWith("http") ? [redirectOrigin] : [])(req, res, () => undefined);
@@ -290,7 +318,7 @@ export function oauthRoutes(ctx: WebContext): Router {
       // An unknown web address needs the box ticked (the form asks for it; this is the check).
       const pending = ctx.store.getPending(id);
       if (pending && !pending.approvedRedirect && req.body.trust !== "1") {
-        const client = await provider.clientsStore.getClient(pending.clientId);
+        const client = await clientOf(pending);
         if (classifyReturn(pending.redirectUri, client?.client_name).kind === "unknown") {
           await consentPage(req, res, s, pending, t("oauth.consent.unknown.confirmMissing"));
           return;

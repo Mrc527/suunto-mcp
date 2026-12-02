@@ -59,7 +59,9 @@ export class ActivityHub {
    * Start a stream on `res`. Returns false (and sends nothing) when the limits are reached.
    * `replay()` is only called once the stream is accepted; its events are sent first, so a
    * reconnecting page catches up on what it missed. Loading it in the same tick as the
-   * subscription means no event can fall between the two.
+   * subscription means no event can fall between the two. It is loaded before anything is sent
+   * or counted: when it throws (the database is locked or closing), the error reaches the route
+   * as an ordinary error, with no stream left open and no subscriber left behind.
    */
   open(userId: string, sessionHash: string, res: Response, replay: () => ActivityEvent[]): boolean {
     const set = this.byUser.get(userId) ?? new Set<Subscriber>();
@@ -67,6 +69,7 @@ export class ActivityHub {
     // A pipelined request waits behind another response and has no socket yet: it would never
     // report 'close', so it is not accepted.
     if (!res.socket) return false;
+    const missed = replay();
     const sub: Subscriber = { userId, sessionHash, res };
     set.add(sub);
     this.byUser.set(userId, set);
@@ -83,7 +86,7 @@ export class ActivityHub {
     res.on("close", () => this.remove(sub));
     res.on("error", () => this.drop(sub));
     res.req.on("close", () => this.remove(sub));
-    for (const event of replay()) this.send(sub, event);
+    for (const event of missed) this.send(sub, event);
     return true;
   }
 

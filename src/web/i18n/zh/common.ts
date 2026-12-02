@@ -50,6 +50,9 @@ export default {
   "common.error.title": "错误",
   "common.error.somethingWrong": "出了点问题",
   "common.error.tryAgain": "请稍后再试。",
+  "common.error.badRequestTitle": "无法读取此请求",
+  "common.error.tooLarge": "你发送的内容过大。请返回，缩短内容后再试。",
+  "common.error.badRequest": "你的浏览器发送了此服务器无法读取的内容。请返回，重新载入页面后再试。",
 
   "common.copy": "复制",
 

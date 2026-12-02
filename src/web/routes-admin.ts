@@ -14,7 +14,7 @@ import { locale, t, th, tn, type MessageKey } from "./i18n/index.js";
 import { renderStats } from "./admin-stats.js";
 import type { NoticeProblem } from "./request-notices.js";
 import { isEmail } from "./routes-auth.js";
-import { csrfOk, locals, perUserLimit, requireAdmin } from "./session.js";
+import { csrfOk, formBody, locals, perUserLimit, requireAdmin } from "./session.js";
 import type { RegistrationMode, ServerSettings } from "./store.js";
 
 function list(value: string): string[] {
@@ -101,7 +101,7 @@ export function noticeProblemText(problem: NoticeProblem): string {
 
 export function adminRoutes(ctx: WebContext): Router {
   const r = express.Router();
-  const form = express.urlencoded({ extended: false, limit: "64kb" });
+  const form = formBody();
   r.use("/admin", requireAdmin);
 
   const render = (
