@@ -46,7 +46,7 @@ export const APP_CSS = `
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px; background-color: var(--canvas); }
 @media (max-width: 760px) { html { scroll-padding-top: 108px; } }
 body {
   margin: 0; min-height: 100vh; display: flex; flex-direction: column;
@@ -397,15 +397,39 @@ main > .flash:has(+ .sheet) { max-width: 440px; margin-left: auto; margin-right:
 .stat { display: flex; flex-direction: column; gap: 4px; }
 .stat-label { font-size: 13px; color: var(--muted); }
 .stat-value { font-size: 32px; font-weight: 600; letter-spacing: -.01em; line-height: 1.1; color: var(--text); }
-/* On narrow screens the chart keeps a readable size and scrolls sideways. */
-.stats-chart-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 8px; }
-.stats-chart { display: block; width: 100%; min-width: 560px; height: auto; }
+.stats-chart-wrap { margin-top: 8px; }
+/* Two drawings of the chart: the narrow one, made for phones, on small screens. */
+.stats-chart { display: block; width: 100%; height: auto; }
+.stats-chart.stats-narrow { display: none; max-width: 440px; }
+@media (max-width: 640px) {
+  .stats-chart.stats-wide { display: none; }
+  .stats-chart.stats-narrow { display: block; }
+}
+/* Ranked tables up to the width where they fit as tables (640 px plus the page's and card's
+   padding): each row is a block (the name, then the numbers, each with its column's name)
+   instead of a wide table to scroll sideways. */
+@media (max-width: 760px) {
+  .table-wrap.stats-stack { overflow-x: visible; margin: 4px 0 0; }
+  .table-wrap.stats-stack table { min-width: 0; }
+  .table-wrap.stats-stack thead { display: none; }
+  .table-wrap.stats-stack :is(table, tbody, tr) { display: block; }
+  .table-wrap.stats-stack tr { padding: 10px 0; border-bottom: 1px solid var(--hairline); }
+  .table-wrap.stats-stack tr:last-child { border-bottom: 0; }
+  .table-wrap.stats-stack td { display: inline-block; padding: 2px 16px 2px 0; border: 0; text-align: left; }
+  .table-wrap.stats-stack td:first-child { display: block; padding-bottom: 4px; overflow-wrap: anywhere; }
+  /* The label is kept in one piece: when it and its value do not fit, the value goes below. */
+  .table-wrap.stats-stack td[data-label]::before { content: attr(data-label); display: inline-block; margin-right: .5em; color: var(--muted); }
+  /* The order and the numbers show the ranking: no bars and no share here. */
+  .table-wrap.stats-stack :is(.stats-rank, td.share) { display: none; }
+}
+td.num.failed { color: var(--bad); font-weight: 600; }
 .table-wrap.wide code { white-space: nowrap; }
 .stats-bar { fill: var(--accent); }
 .stats-col:hover .stats-bar { fill: var(--link); }
 .stats-hit { fill: transparent; }
 .stats-grid { stroke: var(--hairline); stroke-width: 1; }
-.stats-tick { fill: var(--muted); font-size: 12px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+/* No font size here: each drawing sets its own (font-size attribute), which CSS would override. */
+.stats-tick { fill: var(--muted); font-family: var(--font); font-variant-numeric: tabular-nums; }
 .stats-rank { width: 80px; height: 8px; margin-right: 10px; vertical-align: middle; }
 .stats-rank-track { fill: var(--fill-2); }
 .stats-ranked { white-space: nowrap; }

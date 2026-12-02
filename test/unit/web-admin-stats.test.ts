@@ -111,10 +111,18 @@ describe("usage statistics", () => {
     expect(week.html).toMatch(/<td>Claude<\/td><td class="num">3<\/td><td class="num">1<\/td>/);
     expect(week.html).toContain("Claude &lt;script&gt;alert(1)&lt;/script&gt; <span class=\"muted\">(name given by the app)</span>");
     expect(week.html).not.toContain("<script>alert(1)");
-    // The chart: a column per day, each with its tooltip, and the same numbers as a table.
-    expect(week.html).toContain('<svg class="stats-chart"');
+    // The chart: a column per day, each with its tooltip, and the same numbers as a table. It is
+    // drawn twice: wide, and narrow for phones (the CSS shows one of them).
+    expect(week.html).toContain('<svg class="stats-chart stats-wide"');
+    expect(week.html).toContain('<svg class="stats-chart stats-narrow"');
     expect(week.html).toMatch(/<title>[^<]+: 3 calls, 1 failed<\/title>/);
     expect(week.html).toContain("Show as a table");
+    // On phones the ranked tables become blocks: every number carries its column's name, and
+    // failures stand out.
+    expect(week.html).toMatch(/<div class="table-wrap wide stats-stack"><table>\s*<thead><tr><th>Tool<\/th>/);
+    expect(week.html).toContain('data-label="Failed">1</td>');
+    expect(week.html).toMatch(/<td class="num failed" data-label="Failed">1<\/td>/);
+    expect(week.html).toMatch(/<td class="num" data-label="Failed">0<\/td>/);
 
     const quarter = await admin.page("/admin/stats?days=90");
     expect(quarter.html).toMatch(/<span class="stat-label">Calls<\/span><span class="stat-value">6<\/span>/);
@@ -171,12 +179,31 @@ describe("usage statistics", () => {
 
   it("starts the days at midnight, so the first column is a whole day, and keeps axis numbers whole", async () => {
     const page = await admin.page("/admin/stats?days=7");
-    // 7 columns: today and the 6 days before.
-    expect(page.html.match(/<g class="stats-col">/g)).toHaveLength(7);
-    // The y-axis numbers (right-aligned left of the chart, at x=36).
-    const ticks = [...page.html.matchAll(/x="36" y="[\d.]+" text-anchor="end">([^<]+)<\/text>/g)].map((m) => m[1]!);
-    expect(ticks).toHaveLength(3);
-    expect(ticks.every((v) => /^[\d,]+$/.test(v))).toBe(true);
+    for (const size of ["wide", "narrow"]) {
+      const svg = page.html.match(new RegExp(`<svg class="stats-chart stats-${size}"[\\s\\S]*?</svg>`))![0];
+      // 7 columns: today and the 6 days before.
+      expect(svg.match(/<g class="stats-col">/g), size).toHaveLength(7);
+      // The y-axis numbers (right-aligned left of the plot: x=38 wide, x=28 narrow).
+      const x = size === "wide" ? 38 : 28;
+      const ticks = [...svg.matchAll(new RegExp(`x="${x}" y="[\\d.]+" text-anchor="end" font-size="\\d+">([^<]+)</text>`, "g"))].map((m) => m[1]!);
+      expect(ticks, size).toHaveLength(3);
+      expect(ticks.every((v) => /^[\d,]+$/.test(v)), size).toBe(true);
+    }
+  });
+
+  it("makes room left of the chart for long axis numbers (a day with more than 1,000 calls)", async () => {
+    const busy = store().createUser("busy@example.com", "x", false);
+    for (let i = 0; i < 1_200; i++) store().logActivity(busy.id, "suunto_list_workouts", true, 5, undefined);
+    const page = await admin.page(`/admin/stats?days=7&user=${busy.id}`);
+    for (const size of ["wide", "narrow"]) {
+      const svg = page.html.match(new RegExp(`<svg class="stats-chart stats-${size}"[\\s\\S]*?</svg>`))![0];
+      // The axis numbers come first in the drawing, before the columns and their dates.
+      const ticks = [...svg.matchAll(/<text class="stats-tick" x="([\d.]+)" y="[\d.]+" text-anchor="end" font-size="(\d+)">([^<]+)<\/text>/g)].slice(0, 3);
+      expect(ticks.map((m) => m[3]), size).toEqual(["0", "1,000", "2,000"]);
+      // "2,000" ends 6 units left of the plot and must start inside the drawing: digits are at
+      // most about 0.6 em wide.
+      for (const [, x, font, text] of ticks) expect(Number(x) - text!.length * Number(font) * 0.6, `${size} ${text}`).toBeGreaterThanOrEqual(0);
+    }
   });
 
   it("marks demo accounts in the users table", async () => {
