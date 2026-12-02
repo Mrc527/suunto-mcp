@@ -202,7 +202,7 @@ export function authRoutes(ctx: WebContext): Router {
           <p>${t("auth.requestSent.thanks")}</p>
         </div>
         <div class="card">
-          <p>${t("auth.requestSent.noEmail")}</p>
+          <p>${ctx.notices.canSend ? t("auth.requestSent.email") : t("auth.requestSent.noEmail")}</p>
           <p>${t("auth.requestSent.signInLater")}</p>
           <p class="fine">${t("auth.requestSent.expiry")}</p>
           <div class="stack"><a class="button secondary block" href="/login">${t("auth.requestSent.goToSignIn")}</a></div>

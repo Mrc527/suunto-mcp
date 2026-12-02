@@ -318,6 +318,11 @@ export class RequestNotices {
     this.sendTimeoutMs = opts.sendTimeoutMs ?? 20_000;
   }
 
+  /** Whether e-mails can be sent at all (SMTP_URL is set): then an approved person gets a welcome e-mail. */
+  get canSend(): boolean {
+    return this.send !== undefined;
+  }
+
   /** At startup: report requests that were not reported before the last stop. */
   start(): void {
     if (this.store.listUnnotifiedAccessRequests().length) this.schedule(this.delayMs);

@@ -88,7 +88,7 @@ export default {
 
   // Access requests
   "admin.requests.title": "Access requests",
-  "admin.requests.intro": "People who asked for an account. Once you approve them, they can sign in and get a welcome e-mail with the next steps and the terms of use. Replies to it come to you. Requests are deleted after 30 days without an answer.",
+  "admin.requests.intro": "People who asked for an account. Once you approve them, they can sign in. If this service has a mail server set up (SMTP_URL), they also get a welcome e-mail with the next steps and the terms of use. Requests are deleted after 30 days without an answer.",
   "admin.requests.warning": "<strong>Email addresses and messages are not verified:</strong> anyone can type any address. Before you approve, check with the person in another way that the request is theirs, for example by asking what they wrote in the message. If the wrong person holds an address, reject it and send the real owner an invite code.",
   "admin.requests.col.email": "Email",
   "admin.requests.col.requested": "Requested",

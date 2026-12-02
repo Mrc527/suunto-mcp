@@ -76,7 +76,7 @@ export default {
   "admin.settings.defaultTimeZone": "Fuseau horaire par défaut des nouveaux utilisateurs",
   "admin.settings.save": "Enregistrer les réglages",
   "admin.requests.title": "Demandes d'accès",
-  "admin.requests.intro": "Les personnes qui ont demandé un compte. Dès que vous les approuvez, elles peuvent se connecter et reçoivent un e-mail de bienvenue avec les prochaines étapes et les conditions d'utilisation. Les réponses à cet e-mail vous parviennent. Les demandes restées sans réponse sont supprimées au bout de 30 jours.",
+  "admin.requests.intro": "Les personnes qui ont demandé un compte. Dès que vous les approuvez, elles peuvent se connecter. Si un serveur de messagerie est configuré pour ce service (SMTP_URL), elles reçoivent aussi un e-mail de bienvenue avec les prochaines étapes et les conditions d'utilisation. Les demandes restées sans réponse sont supprimées au bout de 30 jours.",
   "admin.requests.warning": "<strong>Les adresses e-mail et les messages ne sont pas vérifiés :</strong> n'importe qui peut saisir n'importe quelle adresse. Avant d'approuver, vérifiez par un autre moyen que la demande vient bien de la personne, par exemple en lui demandant ce qu'elle a écrit dans le message. Si la demande ne vient pas du titulaire de l'adresse, refusez-la et envoyez un code d'invitation au véritable titulaire.",
   "admin.requests.col.email": "E-mail",
   "admin.requests.col.requested": "Demandée",

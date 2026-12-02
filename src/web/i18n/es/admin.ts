@@ -76,7 +76,7 @@ export default {
   "admin.settings.defaultTimeZone": "Zona horaria predeterminada para usuarios nuevos",
   "admin.settings.save": "Guardar ajustes",
   "admin.requests.title": "Solicitudes de acceso",
-  "admin.requests.intro": "Personas que han pedido una cuenta. En cuanto las apruebes, pueden iniciar sesión y reciben un correo de bienvenida con los pasos siguientes y las condiciones de uso. Las respuestas a ese correo te llegan a ti. Las solicitudes sin respuesta se eliminan a los 30 días.",
+  "admin.requests.intro": "Personas que han pedido una cuenta. En cuanto las apruebes, pueden iniciar sesión. Si este servicio tiene configurado un servidor de correo (SMTP_URL), también reciben un correo de bienvenida con los pasos siguientes y las condiciones de uso. Las solicitudes sin respuesta se eliminan a los 30 días.",
   "admin.requests.warning": "<strong>Las direcciones de correo electrónico y los mensajes no se verifican:</strong> cualquiera puede escribir cualquier dirección. Antes de aprobar una solicitud, confirma por otro medio que es de esa persona, por ejemplo, preguntándole qué escribió en el mensaje. Si la solicitud de una dirección la ha enviado otra persona, recházala y envía un código de invitación al titular real.",
   "admin.requests.col.email": "Correo",
   "admin.requests.col.requested": "Solicitada",

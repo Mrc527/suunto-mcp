@@ -82,7 +82,7 @@ export default {
   "admin.settings.save": "保存设置",
 
   "admin.requests.title": "访问申请",
-  "admin.requests.intro": "申请账户的用户。你批准后，他们即可登录，并会收到一封欢迎电子邮件，其中包含后续步骤和使用条款。他们回复这封邮件时，回复会发给你。30 天内未获处理的申请将被删除。",
+  "admin.requests.intro": "申请账户的用户。你批准后，他们即可登录。如果此服务设置了邮件服务器（SMTP_URL），他们还会收到一封欢迎电子邮件，其中包含后续步骤和使用条款。30 天内未获处理的申请将被删除。",
   "admin.requests.warning": "<strong>电子邮件地址和留言均未经验证：</strong>任何人都可以输入任意地址。批准前，请通过其他方式与对方确认申请确实由本人提交，例如询问对方在留言中写了什么。如果地址被他人冒用，请拒绝申请，并向该地址的真正所有者发送邀请码。",
   "admin.requests.col.email": "电子邮件",
   "admin.requests.col.requested": "申请时间",

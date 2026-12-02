@@ -82,7 +82,7 @@ export default {
   "admin.settings.save": "Einstellungen speichern",
 
   "admin.requests.title": "Zugangsanfragen",
-  "admin.requests.intro": "Personen, die einen Account angefragt haben. Sobald du sie genehmigst, können sie sich anmelden und erhalten eine Willkommens-E-Mail mit den nächsten Schritten und den Nutzungsbedingungen. Antworten darauf gehen an dich. Anfragen ohne Antwort werden nach 30 Tagen gelöscht.",
+  "admin.requests.intro": "Personen, die einen Account angefragt haben. Sobald du sie genehmigst, können sie sich anmelden. Wenn für diesen Dienst ein Mailserver eingerichtet ist (SMTP_URL), erhalten sie außerdem eine Willkommens-E-Mail mit den nächsten Schritten und den Nutzungsbedingungen. Anfragen ohne Antwort werden nach 30 Tagen gelöscht.",
   "admin.requests.warning": "<strong>E-Mail-Adressen und Nachrichten werden nicht überprüft:</strong> Jede Person kann jede beliebige Adresse eingeben. Prüfe vor dem Genehmigen auf anderem Weg, ob die Anfrage wirklich von der Person stammt, zum Beispiel indem du fragst, was sie in die Nachricht geschrieben hat. Hat jemand eine fremde Adresse angegeben, lehne die Anfrage ab und sende der Person, der die Adresse wirklich gehört, einen Einladungscode.",
   "admin.requests.col.email": "E-Mail",
   "admin.requests.col.requested": "Angefragt",

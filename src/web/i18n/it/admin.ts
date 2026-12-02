@@ -90,7 +90,7 @@ export default {
 
   // Access requests
   "admin.requests.title": "Richieste di accesso",
-  "admin.requests.intro": "Persone che hanno chiesto un account. Dopo la tua approvazione possono accedere e ricevono un'e-mail di benvenuto con i prossimi passi e le condizioni d'uso. Le risposte a questa e-mail arrivano a te. Le richieste senza risposta vengono eliminate dopo 30 giorni.",
+  "admin.requests.intro": "Persone che hanno chiesto un account. Dopo la tua approvazione possono accedere. Se per questo servizio è configurato un server di posta (SMTP_URL), ricevono anche un'e-mail di benvenuto con i prossimi passi e le condizioni d'uso. Le richieste senza risposta vengono eliminate dopo 30 giorni.",
   "admin.requests.warning": "<strong>Indirizzi e-mail e messaggi non vengono verificati:</strong> chiunque può digitare qualsiasi indirizzo. Prima di approvare, verifica con la persona tramite un altro canale che la richiesta sia davvero sua, ad esempio chiedendole cosa ha scritto nel messaggio. Se la richiesta arriva dalla persona sbagliata, rifiutala e invia un codice di invito al vero titolare dell'indirizzo.",
   "admin.requests.col.email": "E-mail",
   "admin.requests.col.requested": "Richiesta",
