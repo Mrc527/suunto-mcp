@@ -174,11 +174,16 @@ export function suuntoRedirectUri(publicUrl: URL, configured: string | undefined
  * is a loopback address (localhost, 127.0.0.1 and [::1] are the same machine). Other names are
  * refused, so a web page cannot reach a local server through DNS rebinding.
  */
-export function isPublicHost(hostHeader: string | undefined, publicUrl: URL): boolean {
+/** The host name of a Host header (an IPv6 address in brackets), lower-cased; undefined for anything else. */
+function hostNameOf(hostHeader: string | undefined): string | undefined {
   // A host name or an IPv6 address in brackets, maybe with a port; nothing else.
   const match = /^(\[[0-9a-f:.]+\]|[a-z0-9.-]+?)\.?(?::\d{1,5})?$/i.exec(hostHeader?.trim() ?? "");
-  if (!match) return false;
-  const hostname = match[1]!.toLowerCase();
+  return match ? match[1]!.toLowerCase() : undefined;
+}
+
+export function isPublicHost(hostHeader: string | undefined, publicUrl: URL): boolean {
+  const hostname = hostNameOf(hostHeader);
+  if (hostname === undefined) return false;
   const own = publicUrl.hostname.toLowerCase();
   if (hostname === own) return true;
   return isLoopbackHost(own) && isLoopbackHost(hostname);
@@ -455,8 +460,13 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
   const build = { ...(opts.revision ? { revision: opts.revision } : {}), ...(opts.build ? { build: opts.build } : {}) };
   app.get("/healthz", (_req, res) => void res.json({ status: "ok", version: VERSION, ...build }));
   // Every other request must name this server (the health check above is asked by address).
+  // The decision uses the Host header only: with a trusted proxy req.hostname also reads the
+  // client's X-Forwarded-Host (a web page sets it freely, so a 421 would not happen). The
+  // proxy-aware name is trusted for a loopback Host header only: only something on the machine
+  // presents one, so this keeps working behind a proxy that rewrites the Host header.
   app.use((req, res, next) => {
-    if (isPublicHost(req.headers.host, publicUrl) || sites.isKnown(req)) return next();
+    const host = hostNameOf(req.headers.host);
+    if (isPublicHost(req.headers.host, publicUrl) || (host !== undefined && isLoopbackHost(host) && sites.isKnown(req)) || (host !== undefined && sites.isKnownHost(host))) return next();
     res.status(421).type("text").send("This server does not answer for this host name.");
   });
   app.use(brandRoutes());

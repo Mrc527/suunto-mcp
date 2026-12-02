@@ -75,8 +75,9 @@ function setupServer(ctx: WebContext, site: Site, user: User, clientIp: unknown,
 
 /**
  * The app behind a connection, for log lines about failed calls: a recognized app by name, else
- * the name it gave itself (quoted, marked as not verified), else its host. Both are cut after 60
- * characters: a client metadata document can give a host of any length, and the log is slow on those.
+ * the name it gave itself (quoted, marked as not verified, cut after 60 characters), else its
+ * host, cut after 253: a client metadata document can give a host of any length, and the log
+ * is slow on those.
  */
 export function callerName(store: Pick<Store, "clientInfo">, clientId: string | undefined): string | undefined {
   if (!clientId) return undefined;

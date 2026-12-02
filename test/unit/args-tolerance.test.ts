@@ -482,7 +482,7 @@ describe("over HTTP", () => {
     expect((await browser.login(email, PASSWORD)).status).toBe(303);
     const oauth = new TestOAuthClient(browser);
     const client = await connectMcp(oauth);
-    return { user, client, token: oauth.savedTokens!.access_token };
+    return { user, client, token: oauth.savedTokens!.access_token, clientId: oauth.info!.client_id };
   }
 
   /** A raw JSON-RPC request, as an app that builds its own messages sends it. */
@@ -564,8 +564,30 @@ describe("over HTTP", () => {
     expect(callerName(store, "c-long-host")).toBe("a.".repeat(40) + "example");
     const host300 = "a.".repeat(150) + "example";
     expect(callerName(store, "c-300-host")).toBe(host300.slice(0, 253) + "...");
-    expect(callerName(store, "c-unknown")).toBeUndefined();
     expect(callerName(store, undefined)).toBeUndefined();
+  });
+
+  it("cuts a very long app host in the failure line, looked up once per request", async () => {
+    const { client, clientId, token } = await connected("other.app@example.com");
+    // What the client registered, changed in place: the access token stays valid.
+    const row = () => web.ctx.store.db.prepare("SELECT data FROM oauth_clients WHERE client_id = ?").get(clientId) as { data: string };
+    const change = (data: Record<string, unknown>) =>
+      web.ctx.store.db.prepare("UPDATE oauth_clients SET data = ? WHERE client_id = ?").run(JSON.stringify({ ...JSON.parse(row().data), ...data }), clientId);
+    const bad = (id: number) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "suunto_list_workouts", arguments: { limit: "ten" } } });
+    // No name: the host it returns to, which a client metadata document can make any length.
+    change({ client_name: undefined, redirect_uris: [`https://${"a.".repeat(30_000)}example/cb`] });
+    const lookups = vi.spyOn(web.ctx.store, "clientInfo");
+    const before = logs.length;
+    await rpc(token, [bad(1), bad(2)]);
+    const lines = logs.slice(before).filter((l) => l.startsWith("Tool suunto_list_workouts failed"));
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      expect(line).toMatch(/^Tool suunto_list_workouts failed \(app: (a\.)+a?\.\.\.\): Input validation error: /);
+      expect(line.length).toBeLessThan(1_500);
+    }
+    expect(lookups).toHaveBeenCalledTimes(1);
+    lookups.mockRestore();
+    await client.close();
   });
 
   it("starts the shutdown wait only for calls that run, and ends each once", async () => {

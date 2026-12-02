@@ -135,9 +135,9 @@ const call = async (client: Client, name: string, args: Record<string, unknown> 
 const text = (res: ToolResult) => res.content.map((c) => c.text ?? "").join("\n");
 
 /** GET with a chosen Host header (fetch always sends the address it connects to). */
-function getWithHost(url: string, host: string, method = "GET"): Promise<{ status: number; body: string; cookies: string[] }> {
+function getWithHost(url: string, host: string, method = "GET", extra: Record<string, string> = {}): Promise<{ status: number; body: string; cookies: string[] }> {
   return new Promise((resolve, reject) => {
-    const req = request(url, { method, headers: { host, accept: "text/html" } }, (res) => {
+    const req = request(url, { method, headers: { host, accept: "text/html", ...extra } }, (res) => {
       let body = "";
       res.setEncoding("utf8");
       res.on("data", (chunk: string) => (body += chunk));
@@ -185,6 +185,21 @@ describe("the Host header", () => {
       expect((await getWithHost(url("/signup"), "suunto.example.com")).status).toBe(200);
       expect((await getWithHost(url("/healthz"), new URL(run.base).host)).status).toBe(200);
       expect((await getWithHost(url("/mcp"), "attacker.example", "POST")).status).toBe(421);
+    } finally {
+      await run.stop();
+    }
+  });
+
+  it("with a trusted proxy, keeps the 421 for a forged X-Forwarded-Host, so a web page cannot rebind through it", async () => {
+    const run = await startWeb({ publicUrl: new URL("https://suunto.example.com"), trustProxy: "1" });
+    try {
+      const url = (path: string) => `${run.base}${path}`;
+      // A rebound page sends its own host; the attacker adds a trusted header naming this server.
+      const foreign = await getWithHost(url("/signup"), "attacker.example", "GET", { "x-forwarded-host": "suunto.example.com" });
+      expect(foreign.status).toBe(421);
+      expect(run.web.ctx.store.countUsers()).toBe(0);
+      // A proxy that rewrites the Host header to a loopback address, presenting the real name, still works.
+      expect((await getWithHost(url("/signup"), new URL(run.base).host, "GET", { "x-forwarded-host": "suunto.example.com" })).status).toBe(200);
     } finally {
       await run.stop();
     }

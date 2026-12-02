@@ -16,7 +16,10 @@ export default {
   "admin.overview.title": "Overview",
   "admin.overview.mcpUrl": "MCP server address",
   "admin.overview.publicUrl": "Public URL",
-  "admin.overview.otherAddresses": "Other addresses",  "admin.overview.otherAddressesHint": "The MCP server also answers here (for apps and listings that use these addresses). Pages redirect to the public URL.",  "admin.overview.hub": "Hub page",  "admin.overview.version": "Version",
+  "admin.overview.otherAddresses": "Other addresses",
+  "admin.overview.otherAddressesHint": "The MCP server also answers here (for apps and listings that use these addresses). Pages redirect to the public URL.",
+  "admin.overview.hub": "Hub page",
+  "admin.overview.version": "Version",
   "admin.overview.users": "Users",
   "admin.overview.userCount": "{n} ({suunto} with Suunto connected)",
   "admin.overview.requests": "Access requests",
@@ -207,8 +210,6 @@ export default {
   "admin.recoveryMail.expiry": "The link is valid for one hour. Until you set a new password, nothing changes: your password and your connected apps are not affected.",
   "admin.recoveryMail.ignore": "If you did not ask for a reset, you can ignore this e-mail: your password has not changed.",
   "admin.recoveryMail.button": "Choose a new password",
-
-  // Invites
 
   // Invites
   "admin.invites.title": "Invites",

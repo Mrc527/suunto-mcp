@@ -62,8 +62,6 @@ export default {
   "auth.reset.invalidButton": "Request a new link",
 
   // Request sent
-
-  // Request sent
   "auth.requestSent.title": "Request sent",
   "auth.requestSent.thanks": "Thank you. An administrator will review your request.",
   "auth.requestSent.noEmail": "You will not get an email, so check back later or ask the administrator.",

@@ -83,7 +83,11 @@ export class Sites {
 
   /** Whether a request's host name is one of the configured addresses or the hub. */
   isKnown(req: Request): boolean {
-    const host = this.hostOf(req);
+    return this.isKnownHost(this.hostOf(req));
+  }
+
+  /** Whether a host name is one of the configured addresses or the hub. */
+  isKnownHost(host: string): boolean {
     return host === this.main.publicUrl.hostname || this.aliases.some((s) => s.publicUrl.hostname === host) || host === this.hub?.hostname;
   }
 

@@ -40,6 +40,8 @@ describe("with an e-mail channel (the operator's SMTP server)", () => {
   const logs: string[] = [];
   /** How long the e-mail sender takes (the timing test makes it long). */
   let slowMailMs = 0;
+  /** When set, the e-mail sender fails (the administrator's failed-send test). */
+  let failMail = false;
   let mock: MockSuunto;
 
   beforeAll(async () => {
@@ -57,6 +59,7 @@ describe("with an e-mail channel (the operator's SMTP server)", () => {
       notifyFrom: "no-reply@example.com",
       sendNotice: async (mail) => {
         if (slowMailMs) await new Promise((r) => setTimeout(r, slowMailMs));
+        if (failMail) throw new Error("no");
         mails.push(mail);
       },
       // The mock Suunto (its hosts and app keys): nothing is ever sent to Suunto.
@@ -124,6 +127,7 @@ describe("with an e-mail channel (the operator's SMTP server)", () => {
     expect(mail.from).toBe("no-reply@example.com");
     expect(mail.saveToSent).toBe(false); // the live link never goes into a Sent folder
     expect(mail.text).toContain(`${base}/reset-password?token=${tokenOf(mail)}`);
+    expect(mail.html).toContain(`${base}/reset-password?token=${tokenOf(mail)}`); // the HTML version carries the same link
   });
 
   it("answers without waiting for the mail server", async () => {
@@ -190,6 +194,9 @@ describe("with an e-mail channel (the operator's SMTP server)", () => {
     // The link works only once.
     const again = await user.page(`/reset-password?token=${token}`);
     expect(again.res.status).toBe(400);
+    // The confirmation, on the sign-in page.
+    const { html } = await user.page("/login?m=passwordreset");
+    expect(html).toContain("Password updated. Please sign in.");
   });
 
   it("refuses a too-short password without spending the link", async () => {
@@ -329,6 +336,18 @@ describe("with an e-mail channel (the operator's SMTP server)", () => {
     expect(blocked.status).toBe(429);
   });
 
+  it("tells the administrator when the e-mail fails, without sending a link", async () => {
+    failMail = true;
+    const { csrf } = await admin.page("/admin");
+    const id = web.ctx.store.getUserByEmail("user@example.com")!.id;
+    const before = mails.length;
+    const res = await admin.post("/admin/users/action", { _csrf: csrf, id, action: "recovery" });
+    failMail = false;
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("No password reset link could be sent to user@example.com");
+    expect(mails.length).toBe(before);
+  });
+
   it("lets an administrator send a link for a user", async () => {
     const { html } = await admin.page("/admin");
     expect(html).toContain('value="recovery"');
@@ -353,11 +372,11 @@ describe("with an e-mail channel (the operator's SMTP server)", () => {
   });
 
   it("limits the administrator's recovery action only", async () => {
-    // The two tests above used two of the administrator's five per quarter of an hour.
+    // The three tests above used three of the administrator's five per quarter of an hour.
     const { csrf } = await admin.page("/admin");
     const id = web.ctx.store.getUserByEmail("user@example.com")!.id;
     let last = 200;
-    for (let i = 0; i < 3; i++) last = (await admin.post("/admin/users/action", { _csrf: csrf, id, action: "recovery" })).status;
+    for (let i = 0; i < 2; i++) last = (await admin.post("/admin/users/action", { _csrf: csrf, id, action: "recovery" })).status;
     expect(last).toBe(200);
     expect((await admin.post("/admin/users/action", { _csrf: csrf, id, action: "recovery" })).status).toBe(429);
     // Other actions are not limited.

@@ -459,7 +459,6 @@ export class RequestNotices {
     // A sender that does not report the delivery has delivered when it is done.
     const done = await within(Promise.race([wentOut, sending]), this.sendTimeoutMs);
     if (done === LATE) throw Object.assign(new Error("The mail server did not answer in time"), { code: "ETIMEDOUT" });
-    if (done !== "delivered") return;
   }
 
   /** Send now what is due (tests; the timer calls it otherwise). Runs one at a time. */
