@@ -15,6 +15,7 @@ export default {
   "common.nav.signOut": "Se déconnecter",
   "common.nav.signIn": "Se connecter",
   "common.footer.author": "Auteur : <a href=\"https://marco.visin.ch\" target=\"_blank\" rel=\"noopener noreferrer\">Marco Visin</a>",
+  "common.footer.servers": "Serveurs MCP : <a href=\"https://mcp.visin.ch\" target=\"_blank\" rel=\"noopener noreferrer\">mcp.visin.ch</a>",
   "common.footer.about": "MCP for Suunto connecte votre assistant IA (Claude, ChatGPT, Gemini, Cursor, VS Code et d'autres) à vos entraînements, votre sommeil, votre récupération et vos itinéraires Suunto.",
   "common.footer.disclaimer": "MCP for Suunto est un projet open source indépendant. Il utilise la Suunto Cloud API officielle, mais il n'est ni conçu ni approuvé par Suunto, et n'y est pas affilié. Suunto est une marque déposée de Suunto Oy.",
   "common.footer.language": "Langue",

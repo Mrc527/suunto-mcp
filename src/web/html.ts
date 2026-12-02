@@ -163,6 +163,7 @@ ${body.value}
 <footer>
   ${render(languages)}
   <p class="author">${render(glyph("person"))}<span>${render(th("common.footer.author"))}</span></p>
+  ${opts.hub ? "" : `<p class="author">${render(glyph("server"))}<span>${render(th("common.footer.servers"))}</span></p>`}
   ${opts.hub ? "" : `<p>${escapeHtml(t("common.footer.about"))}</p>`}
   <p>${escapeHtml(t("common.footer.disclaimer"))}</p>
   ${render(legal)}

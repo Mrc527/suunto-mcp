@@ -17,6 +17,7 @@ export default {
   "common.nav.signIn": "登录",
 
   "common.footer.author": "作者：<a href=\"https://marco.visin.ch\" target=\"_blank\" rel=\"noopener noreferrer\">Marco Visin</a>",
+  "common.footer.servers": "MCP 服务器： <a href=\"https://mcp.visin.ch\" target=\"_blank\" rel=\"noopener noreferrer\">mcp.visin.ch</a>",
   "common.footer.about": "MCP for Suunto 可将你的 AI 助手（Claude、ChatGPT、Gemini、Cursor、VS Code 等）连接到你在 Suunto 的运动记录、睡眠、恢复和路线。",
   "common.footer.disclaimer":
     "MCP for Suunto 是一个独立的开源项目。它使用官方的 Suunto Cloud API，但并非由 Suunto 开发，与 Suunto 没有关联，也未获得 Suunto 认可。Suunto 是 Suunto Oy 的注册商标。",

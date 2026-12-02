@@ -136,7 +136,8 @@ footer .langs a, footer .langs span { padding: 4px 10px; border-radius: 999px; }
 footer .langs a { color: var(--link); text-decoration: none; }
 footer .langs a:hover { background: var(--fill-2); }
 footer .langs span[aria-current] { background: var(--fill); color: var(--text); font-weight: 500; }
-footer .author { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 14px; color: var(--text-2); }
+/* Block, so multiple .author lines (author, servers) each take their own line. */
+footer .author { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 14px; color: var(--text-2); }
 footer .author svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
 footer .author a { font-weight: 500; }
 footer .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; margin: 14px 0 0; font-size: 13px; }
