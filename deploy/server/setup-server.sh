@@ -102,7 +102,7 @@ app="$home/suunto-mcp"
 override="$app/compose.override.yml"
 
 say "Questions"
-ask SSH_HOST "Host name GitHub uses to reach this server over SSH" "nebula.visin.ch"
+ask SSH_HOST "Host name GitHub uses to reach this server over SSH" "node1.tail79305a.ts.net"
 ask DOMAIN "Public host name of the Suunto service" "suunto.mcp.visin.ch"
 [[ $SSH_HOST =~ ^[A-Za-z0-9.-]+$ ]] || die "not a host name: $SSH_HOST"
 [[ $DOMAIN =~ ^[A-Za-z0-9.-]+$ ]] || die "not a host name: $DOMAIN"

@@ -29,7 +29,7 @@ messages): simple English, short sentences, **never the em dash character**, no 
 | npm package, binary, Docker image, compose service | `suunto-mcp` |
 | GitHub repo | `Mrc527/suunto-mcp` (image `ghcr.io/mrc527/suunto-mcp`) |
 | MCP registry name (`server.json`) | `ch.visin.mcp/suunto` |
-| Hosted service | `https://suunto.mcp.visin.ch` (MCP address `https://suunto.mcp.visin.ch/mcp`), deployed to `nebula.visin.ch` like PADI and iCloud |
+| Hosted service | `https://suunto.mcp.visin.ch` (MCP address `https://suunto.mcp.visin.ch/mcp`), deployed to `node1.tail79305a.ts.net` like PADI and iCloud |
 | Suunto OAuth redirect URI of the hosted service | `https://suunto.mcp.visin.ch/suunto/callback` |
 | MCP `serverInfo.name` | `suunto-mcp` |
 | OAuth scope (our own OAuth server for AI apps) | `suunto` |
