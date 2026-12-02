@@ -15,7 +15,7 @@ export default {
   "admin.overview.title": "概览",
   "admin.overview.mcpUrl": "MCP 服务器地址",
   "admin.overview.publicUrl": "公共 URL",
-  "admin.overview.version": "版本",
+  "admin.overview.otherAddresses": "其他地址",  "admin.overview.otherAddressesHint": "MCP 服务器也会在这些地址上响应（供使用这些地址的应用和目录使用）。页面会重定向到公共 URL。",  "admin.overview.hub": "汇总页面",  "admin.overview.version": "版本",
   "admin.overview.users": "用户",
   "admin.overview.userCount": "{n}（{suunto} 位已连接 Suunto）",
   "admin.overview.requests": "访问申请",

@@ -374,6 +374,11 @@ main > .flash:has(+ .sheet) { max-width: 440px; margin-left: auto; margin-right:
 .returns.known { background: var(--ok-tint); }
 .returns.known svg { color: var(--ok); }
 .flash code { background: none; padding: 0; font-weight: 600; color: var(--text); }
+.hub-server-head { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 14px; }
+.hub-server-head img { width: 64px; height: 64px; flex: none; border-radius: 15px; }
+.hub-server-head h2 { margin: 2px 0 4px; }
+.hub-server-head p { margin: 0; }
+.hub-label { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
 .pair { display: flex; align-items: center; gap: 14px; color: var(--faint); }
 .pair svg { width: 22px; height: 22px; }
 .app-icon { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 14px; background: var(--card);

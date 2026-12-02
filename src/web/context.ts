@@ -10,6 +10,7 @@ import type { ActivityHub } from "./live.js";
 import type { McpAnalytics } from "./mcp-analytics.js";
 import type { OAuthProvider } from "./oauth.js";
 import type { RequestNotices } from "./request-notices.js";
+import type { Sites } from "./sites.js";
 import { locals, safeNext, setCookie, type Cookies } from "./session.js";
 import type { Store } from "./store.js";
 
@@ -25,8 +26,11 @@ export interface WebContext {
   notices: RequestNotices;
   live: ActivityHub;
   cookies: Cookies;
+  /** The main address (sites.main): where pages live and what is shown everywhere. */
   publicUrl: URL;
   mcpUrl: URL;
+  /** Every address this server answers on, and the hub (sites.ts). */
+  sites: Sites;
   /** The operator's Suunto host overrides (SUUNTO_OAUTH_URL, SUUNTO_API_URL; tests only). Never secrets. */
   operator: Record<string, string>;
   /** The operator's Suunto app keys. Not set: nobody can connect Suunto yet (demo accounts work). */

@@ -3,7 +3,7 @@
  * access token belongs to.
  */
 
-import express, { type Request, type Response, type Router } from "express";
+import express, { type NextFunction, type Request, type Response, type Router } from "express";
 import { requireBearerAuth } from "@modelcontextprotocol/express";
 import type { AuthInfo, Icon, McpServer } from "@modelcontextprotocol/server";
 import { DEMO_NOTICE, DemoActivityStore } from "../demo/index.js";
@@ -18,6 +18,7 @@ import { identifyApp } from "./known-apps.js";
 import { rateLimit } from "express-rate-limit";
 import { SCOPE } from "./oauth.js";
 import { issuerOf } from "./routes-oauth.js";
+import type { Site } from "./sites.js";
 import type { Store, User } from "./store.js";
 
 /**
@@ -54,7 +55,7 @@ export function notKnownYet(timeZone: string): string {
  * user's saved time zone and units when they can be read; otherwise the AI app is told that they
  * are not known yet (never a made-up value).
  */
-function setupServer(ctx: WebContext, user: User, clientIp: unknown, caller: () => string | undefined, problem: SetupProblem): McpServer {
+function setupServer(ctx: WebContext, site: Site, user: User, clientIp: unknown, caller: () => string | undefined, problem: SetupProblem): McpServer {
   const message = setupMessage(ctx, user, problem);
   const stored = problem.kind === "unusable" ? undefined : ctx.store.getSuuntoSettings(user.id);
   // Nothing is ever read from the placeholder store: the guard below stops every call before it runs.
@@ -62,7 +63,7 @@ function setupServer(ctx: WebContext, user: User, clientIp: unknown, caller: () 
   setupStore ??= new DemoActivityStore();
   const services = createServices(config, { demo: setupStore });
   return createMcpServer(config, services, ctx.log, {
-    ...branding(ctx),
+    ...branding(site),
     beforeToolCall: () => {
       throw new UserFacingError(message);
     },
@@ -89,9 +90,9 @@ export function callerName(store: Pick<Store, "clientInfo">, clientId: string | 
   return app.host && app.host.length > 253 ? `${app.host.slice(0, 253)}...` : app.host;
 }
 
-function branding(ctx: WebContext): { icons: Icon[]; websiteUrl: string } {
-  const base = issuerOf(ctx.publicUrl);
-  return { icons: mcpIcons(base), websiteUrl: `${base}/` };
+/** Icons from the host the app called (VS Code only takes icons from the MCP address's own host). */
+function branding(site: Site): { icons: Icon[]; websiteUrl: string } {
+  return { icons: mcpIcons(site.issuer), websiteUrl: `${site.issuer}/` };
 }
 
 function cors(req: Request, res: Response, next: () => void): void {
@@ -108,8 +109,18 @@ function cors(req: Request, res: Response, next: () => void): void {
   next();
 }
 
+/** The request the SDK hands the factory, as far as the site of the request is concerned. */
+type RequestInfo = { headers: { get(name: string): string | null } };
+
+/** The address the request was sent to, from the request the SDK hands the factory. */
+function siteOf(ctx: WebContext, requestInfo: RequestInfo | undefined): Site {
+  const host = (requestInfo?.headers.get("host") ?? "").toLowerCase().replace(/:\d{1,5}$/, "").replace(/\.$/, "");
+  return ctx.sites.forRequest({ hostname: host } as Request);
+}
+
 /** The MCP server for the account an access token belongs to, with that account's settings. */
-function serverFor(ctx: WebContext, auth: AuthInfo | undefined): McpServer {
+function serverFor(ctx: WebContext, auth: AuthInfo | undefined, requestInfo: RequestInfo | undefined): McpServer {
+  const site = siteOf(ctx, requestInfo);
   const user = auth ? ctx.store.getUser(String(auth.extra?.userId ?? "")) : undefined;
   // The route answered 401 for these already; the account was disabled in between.
   if (!auth || !user || user.disabled) throw new Error("Account not active");
@@ -121,10 +132,10 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined): McpServer {
     // during outages. The user's Suunto session decides (it tries again after a cool-down) and
     // answers "Your Suunto connection expired. Connect Suunto again at <url>/account."
     const userCtx = ctx.pool.get(user);
-    if (!userCtx) return setupServer(ctx, user, auth.extra?.clientIp, caller, ctx.suuntoKeys ? { kind: "not_connected" } : { kind: "not_configured" });
+    if (!userCtx) return setupServer(ctx, site, user, auth.extra?.clientIp, caller, ctx.suuntoKeys ? { kind: "not_connected" } : { kind: "not_configured" });
     const accountUrl = `${issuerOf(ctx.publicUrl)}/account`;
     return createMcpServer(userCtx.config, userCtx.services, ctx.log, {
-      ...branding(ctx),
+      ...branding(site),
       // A shutdown waits a moment for running tool calls (a token refresh saves its tokens).
       beforeToolCall: () => ctx.pool.begin(),
       caller,
@@ -143,7 +154,7 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined): McpServer {
       ...(user.demo ? { accountInfo: { demo_account: DEMO_NOTICE } } : {}),
     });
   } catch (error) {
-    return setupServer(ctx, user, auth.extra?.clientIp, caller, { kind: "unusable", detail: (error as Error).message });
+    return setupServer(ctx, site, user, auth.extra?.clientIp, caller, { kind: "unusable", detail: (error as Error).message });
   }
 }
 
@@ -177,12 +188,20 @@ function readToolArguments(body: unknown): void {
 
 export function mcpRoutes(ctx: WebContext): Router {
   const r = express.Router();
-  const bearer = requireBearerAuth({
-    verifier: ctx.provider,
-    resourceMetadataUrl: `${issuerOf(ctx.publicUrl)}/.well-known/oauth-protected-resource/mcp`,
-    expectedResource: ctx.mcpUrl,
-    requiredScopes: [SCOPE],
-  });
+  // One check per address: a token is accepted only on the address it was issued for (RFC 8707),
+  // and the 401 points to that address's own discovery document.
+  const bearers = new Map(
+    ctx.sites.all().map((site) => [
+      site,
+      requireBearerAuth({
+        verifier: ctx.provider,
+        resourceMetadataUrl: `${site.issuer}/.well-known/oauth-protected-resource/mcp`,
+        expectedResource: site.mcpUrl,
+        requiredScopes: [SCOPE],
+      }),
+    ]),
+  );
+  const bearer = (req: Request, res: Response, next: NextFunction) => bearers.get(ctx.sites.forRequest(req))!(req, res, next);
   // Claude calls from a few shared IP ranges, so limit per user rather than per IP.
   const perUser = rateLimit({
     windowMs: 60_000,
@@ -195,7 +214,7 @@ export function mcpRoutes(ctx: WebContext): Router {
 
   r.use("/mcp", cors);
   // The SDK builds a server per request, for the account of the token that requireBearerAuth checked.
-  const mcp = createNodeMcpHandler(({ authInfo }) => serverFor(ctx, authInfo), ctx.log);
+  const mcp = createNodeMcpHandler(({ authInfo, requestInfo }) => serverFor(ctx, authInfo, requestInfo), ctx.log);
 
   // Parsing here lets the batch size be checked. 8 MB: a GPX file of up to 5 MB (suunto_import_route)
   // must fit after JSON escaping.

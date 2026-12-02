@@ -48,7 +48,7 @@ describe("catalogs", () => {
   const keys = Object.keys(en) as MessageKey[];
 
   it("use keys that start with their area", () => {
-    for (const key of keys) expect(key).toMatch(/^(common|home|auth|account|connect|admin|oauth|video|legal)\.[\w.]+$/);
+    for (const key of keys) expect(key).toMatch(/^(common|home|auth|account|connect|admin|oauth|video|legal|hub)\.[\w.]+$/);
   });
 
   for (const lang of LOCALES.filter((l) => l !== "en")) {

@@ -169,6 +169,8 @@ export interface PendingAuthorization {
   state?: string;
   scopes: string[];
   resource?: string;
+  /** The issuer of the address the app uses (named in the answer, RFC 9207). Main one if absent. */
+  issuer?: string;
   expiresAt: number;
   /** Set once approved, so a repeated approval returns the same redirect. */
   approvedRedirect?: string;

@@ -25,6 +25,9 @@ services:
     restart: unless-stopped
     environment:
       PUBLIC_URL: https://${DOMAIN:?set DOMAIN in .env}
+      # Optional: other host names for the same service, and the hub page (see .env.example).
+      ALIAS_DOMAINS: ${ALIAS_DOMAINS:-}
+      HUB_DOMAIN: ${HUB_DOMAIN:-}
       TRUST_PROXY: ${TRUST_PROXY:-1}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}

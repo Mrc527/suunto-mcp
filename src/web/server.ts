@@ -35,15 +35,24 @@ import { authRoutes, passwordProblem } from "./routes-auth.js";
 import { homeRoutes } from "./routes-home.js";
 import { legalRoutes } from "./routes-legal.js";
 import { oauthRoutes } from "./routes-oauth.js";
+import { hubRoutes } from "./hub.js";
 import { RequestNotices, smtpSender, smtpUrlProblem, smtpUserAddress, type NoticeSender, type NoticeTiming } from "./request-notices.js";
 import { imapSentAppender, SentCopies, sentImapUrlProblem } from "./sent-copy.js";
 import { localeMiddleware, t } from "./i18n/index.js";
 import { isEmail } from "./email.js";
 import { Cookies, LANGUAGE_COOKIE_DAYS, locals, parseCookies, securityHeaders, sessionMiddleware } from "./session.js";
 import { Store } from "./store.js";
+import { ALIAS_PATHS, parseHostList, Sites } from "./sites.js";
 
 export interface WebOptions {
   publicUrl: URL;
+  /**
+   * Other host names that serve the same MCP endpoint and OAuth (for example an older address that
+   * apps and directory listings still use). Pages there redirect to publicUrl. See sites.ts.
+   */
+  aliasDomains?: string[];
+  /** Host name of the hub page that lists the operator's MCP servers (hub.ts). */
+  hubDomain?: string;
   host: string;
   port: number;
   dataDir: string;
@@ -220,6 +229,8 @@ export function webOptionsFromEnv(env: Env, cli: { host?: string; port?: number 
   const matomo = matomoFromEnv(env, () => readSecret(env, "MATOMO_TOKEN"));
   return {
     publicUrl,
+    ...(parseHostList(env.ALIAS_DOMAINS).length ? { aliasDomains: parseHostList(env.ALIAS_DOMAINS) } : {}),
+    ...(parseHostList(env.HUB_DOMAIN)[0] ? { hubDomain: parseHostList(env.HUB_DOMAIN)[0]! } : {}),
     host,
     port,
     dataDir: env.DATA_DIR?.trim() || "./data",
@@ -309,12 +320,13 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
     opts.dataDir === ":memory:" && !opts.masterKey ? randomBytes(32) : loadMasterKey(opts.dataDir, opts.masterKey, opts.log);
   const box = new SecretBox(masterKey);
   const store = new Store(db, box);
-  const publicUrl = new URL(opts.publicUrl.href.replace(/\/+$/, "") + "/");
-  const mcpUrl = new URL("mcp", publicUrl);
+  const sites = new Sites(opts.publicUrl, opts.aliasDomains ?? [], opts.hubDomain);
+  for (const warning of sites.warnings) opts.log(`warning: ${warning}`);
+  const publicUrl = sites.main.publicUrl;
+  const mcpUrl = sites.main.mcpUrl;
   const provider = new OAuthProvider({
     store,
-    issuer: publicUrl.href.replace(/\/+$/, ""),
-    mcpUrl,
+    sites,
     allowPrivateMetadataHosts: !!opts.allowPrivateClientMetadata,
     log: opts.log,
   });
@@ -377,6 +389,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
     cookies,
     publicUrl,
     mcpUrl,
+    sites,
     operator,
     ...(suuntoKeys ? { suuntoKeys } : {}),
     suuntoRedirectUri: redirectUri,
@@ -408,16 +421,43 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
     next();
   });
 
+  // The hub has its own pages. Other addresses serve what AI apps call there and send everything
+  // else (pages, where people sign in) to the main address.
+  const localeHandler = localeMiddleware(
+    { name: cookies.lang, serialize: (value) => cookies.serialize(cookies.lang, value, LANGUAGE_COOKIE_DAYS * 86_400) },
+    (header) => parseCookies(header)[cookies.lang],
+  );
+  const hub = sites.hub ? hubRoutes(ctx, localeHandler) : undefined;
+  // Host names that reach the server but are not configured (for example an older address left
+  // out of ALIAS_DOMAINS after DOMAIN changed) are refused by the host check below. Logged once
+  // per name, so the mistake is visible.
+  const unknownHosts = new Set<string>();
+  app.use((req, res, next) => {
+    if (hub && sites.isHub(req)) return hub(req, res, next);
+    if (!sites.forRequest(req).main && !ALIAS_PATHS.test(req.path)) {
+      // Temporary and not cached, so the move can be undone without browsers keeping the redirect.
+      res.setHeader("cache-control", "no-store");
+      res.redirect(307, `${sites.main.issuer}${req.originalUrl.startsWith("/") ? req.originalUrl : `/${req.originalUrl}`}`);
+      return;
+    }
+    const host = (req.hostname ?? "").toLowerCase();
+    if (!sites.isKnown(req) && unknownHosts.size < 20 && /^[a-z0-9.-]{1,253}$/.test(host) && !/^(localhost|127\.\d+\.\d+\.\d+)$/.test(host) && !unknownHosts.has(host)) {
+      unknownHosts.add(host);
+      opts.log(`warning: a request for ${host}, which is neither the public URL, ALIAS_DOMAINS nor HUB_DOMAIN, is refused`);
+    }
+    next();
+  });
+
   // The pipeline's pull mode waits until revision and build are those of the image it published.
   const build = { ...(opts.revision ? { revision: opts.revision } : {}), ...(opts.build ? { build: opts.build } : {}) };
   app.get("/healthz", (_req, res) => void res.json({ status: "ok", version: VERSION, ...build }));
   // Every other request must name this server (the health check above is asked by address).
   app.use((req, res, next) => {
-    if (isPublicHost(req.headers.host, publicUrl)) return next();
+    if (isPublicHost(req.headers.host, publicUrl) || sites.isKnown(req)) return next();
     res.status(421).type("text").send("This server does not answer for this host name.");
   });
   app.use(brandRoutes());
-  app.use(securityTxtRoutes(publicUrl));
+  app.use(securityTxtRoutes(sites));
   app.use(mediaRoutes());
   app.get("/static/app.css", (_req, res) => void res.type("css").set("cache-control", "public, max-age=3600").send(APP_CSS));
   app.get("/static/app.js", (_req, res) => void res.type("js").set("cache-control", "public, max-age=3600").send(APP_JS));
@@ -429,12 +469,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
   app.use(mcpRoutes(ctx));
 
   // Browser endpoints, in the visitor's language.
-  app.use(
-    localeMiddleware(
-      { name: cookies.lang, serialize: (value) => cookies.serialize(cookies.lang, value, LANGUAGE_COOKIE_DAYS * 86_400) },
-      (header) => parseCookies(header)[cookies.lang],
-    ),
-  );
+  app.use(localeHandler);
   app.use(sessionMiddleware(store, cookies, opts.matomo?.userId === true));
   const { matomo } = opts;
   if (matomo) {
@@ -549,6 +584,8 @@ export async function startWebServer(opts: WebOptions): Promise<{ server: Server
   });
   opts.log(`Web mode listening on http://${opts.host}:${opts.port} (public URL ${web.ctx.publicUrl.href})`);
   opts.log(`MCP endpoint for AI apps: ${web.ctx.mcpUrl.href}`);
+  for (const alias of web.ctx.sites.aliases) opts.log(`Also answering on ${alias.publicUrl.href} (MCP endpoint ${alias.mcpUrl.href}; pages redirect to the main address)`);
+  if (web.ctx.sites.hub) opts.log(`Hub page: ${web.ctx.sites.hub.href}`);
   opts.log(`Suunto redirect URI (register it in the Suunto API Zone): ${web.ctx.suuntoRedirectUri}`);
   if (web.ctx.store.countUsers() === 0) opts.log(`No accounts yet: open ${web.ctx.publicUrl.href}signup to create the administrator account.`);
   const unreadable = web.ctx.store.countUnreadableSettings();

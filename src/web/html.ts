@@ -61,6 +61,11 @@ export interface LayoutOptions {
   languages?: Record<Locale, string>;
   /** <meta name="description"> (start page). */
   description?: string;
+  /**
+   * A hub page (src/web/hub.ts) at this host name: its own mark and name in the bar and the
+   * title, no sign-in link, and a footer without the Suunto service's legal pages.
+   */
+  hub?: string;
   /** Set on tracked pages only (web analytics on). */
   analytics?: PageAnalytics;
 }
@@ -83,7 +88,9 @@ export function layout(opts: LayoutOptions, body: SafeHtml): string {
     html`<a href="${href}" class="${opts.active === key ? "active" : ""}"${opts.active === key ? raw(' aria-current="page"') : ""}${short === label ? "" : html` aria-label="${label}"`}>${short === label
       ? label
       : html`<span class="long">${label}</span><span class="short" aria-hidden="true">${short}</span>`}${extra}</a>`;
-  const bar = opts.user
+  const bar = opts.hub
+    ? ""
+    : opts.user
     ? html`<nav class="tabs" aria-label="${t("common.nav.main")}">
           ${tab("/account", "account", t("common.nav.account"), "", t("common.nav.accountShort"))}
           ${tab("/account/connections", "connections", t("common.nav.connections"), "", t("common.nav.connectionsShort"))}
@@ -116,7 +123,17 @@ export function layout(opts: LayoutOptions, body: SafeHtml): string {
           : html`<a href="${opts.languages![l]}" lang="${HTML_LANG[l]}" hreflang="${HTML_LANG[l]}">${LOCALE_NAMES[l]}</a>`,
       )}</nav>`
     : "";
-  const legal = html`<nav class="links" aria-label="${t("common.footer.legal")}"><a href="/privacy">${t("common.footer.privacy")}</a><a href="/terms">${t("common.footer.terms")}</a><a href="mailto:${CONTACT_EMAIL}">${t("common.footer.contact")}</a></nav>`;
+  const legal = opts.hub
+    ? html`<nav class="links" aria-label="${t("common.footer.legal")}"><a href="mailto:${CONTACT_EMAIL}">${t("common.footer.contact")}</a></nav>`
+    : html`<nav class="links" aria-label="${t("common.footer.legal")}"><a href="/privacy">${t("common.footer.privacy")}</a><a href="/terms">${t("common.footer.terms")}</a><a href="mailto:${CONTACT_EMAIL}">${t("common.footer.contact")}</a></nav>`;
+  // The hub's name is its host name, with the first label in bold: "mcp.visin.ch".
+  const hubName = opts.hub ? html`<b>${opts.hub.split(".")[0]}</b>${opts.hub.slice(opts.hub.indexOf(".") >= 0 ? opts.hub.indexOf(".") : opts.hub.length)}` : "";
+  const icons = opts.hub
+    ? `<link rel="icon" href="/favicon.svg" type="image/svg+xml">`
+    : `<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">`;
   return `<!doctype html>
 <html lang="${HTML_LANG[current]}">
 <head>
@@ -126,19 +143,16 @@ export function layout(opts: LayoutOptions, body: SafeHtml): string {
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<title>${escapeHtml(opts.title)} · ${escapeHtml(t("common.appName"))}</title>
-<meta property="og:site_name" content="${escapeHtml(t("common.appName"))}">${opts.description ? `\n<meta name="description" content="${escapeHtml(opts.description)}">` : ""}
-<link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="manifest" href="/site.webmanifest">
+<title>${escapeHtml(opts.title)} · ${escapeHtml(opts.hub ?? t("common.appName"))}</title>
+<meta property="og:site_name" content="${escapeHtml(opts.hub ?? t("common.appName"))}">${opts.description ? `\n<meta name="description" content="${escapeHtml(opts.description)}">` : ""}
+${icons}
 <link rel="stylesheet" href="/static/app.css?v=${ASSET_VERSION}">
 <script src="/static/app.js?v=${ASSET_VERSION}" defer></script>${render(opts.analytics && analyticsScript(opts.analytics))}
 </head>
 <body data-i18n="${escapeHtml(JSON.stringify(clientMessages()))}">
 <header class="topbar">
   <div class="topbar-inner">
-    <a href="/" class="brand">${render(brandMark("sm"))}<span class="brand-name"><b>MCP</b> for Suunto</span></a>
+    <a href="/" class="brand">${render(brandMark("sm"))}<span class="brand-name">${opts.hub ? render(hubName) : "<b>MCP</b> for Suunto"}</span></a>
     ${render(bar)}
   </div>
 </header>
@@ -149,7 +163,7 @@ ${body.value}
 <footer>
   ${render(languages)}
   <p class="author">${render(glyph("person"))}<span>${render(th("common.footer.author"))}</span></p>
-  <p>${escapeHtml(t("common.footer.about"))}</p>
+  ${opts.hub ? "" : `<p>${escapeHtml(t("common.footer.about"))}</p>`}
   <p>${escapeHtml(t("common.footer.disclaimer"))}</p>
   ${render(legal)}
 </footer>

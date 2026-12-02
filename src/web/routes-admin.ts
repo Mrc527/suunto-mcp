@@ -143,6 +143,10 @@ export function adminRoutes(ctx: WebContext): Router {
         <dl class="kv">
           <div><dt>${t("admin.overview.mcpUrl")}</dt><dd><code>${ctx.mcpUrl.href}</code></dd></div>
           <div><dt>${t("admin.overview.publicUrl")}</dt><dd>${ctx.publicUrl.href}</dd></div>
+          ${ctx.sites.aliases.length
+            ? html`<div><dt>${t("admin.overview.otherAddresses")}</dt><dd>${ctx.sites.aliases.map((s) => html`<code>${s.mcpUrl.href}</code><br>`)}<span class="hint">${t("admin.overview.otherAddressesHint")}</span></dd></div>`
+            : ""}
+          ${ctx.sites.hub ? html`<div><dt>${t("admin.overview.hub")}</dt><dd><a href="${ctx.sites.hub.href}">${ctx.sites.hub.href}</a></dd></div>` : ""}
           <div><dt>${t("admin.overview.version")}</dt><dd>${ctx.version}</dd></div>
           <div><dt>${t("admin.overview.users")}</dt><dd>${t("admin.overview.userCount", { n: users.length, suunto: users.filter(suuntoWorks).length })}</dd></div>
           <div><dt>${t("admin.overview.requests")}</dt><dd>${requests.length ? html`<a href="#requests">${tn("admin.overview.requestsWaiting", requests.length)}</a>` : t("admin.overview.noRequests")}</dd></div>

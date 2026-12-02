@@ -13,6 +13,7 @@ import { brandMark, glyph, serviceIcon } from "./icons.js";
 import { classifyReturn, displayName } from "./known-apps.js";
 import { SCOPE } from "./oauth.js";
 import { csrfOk, formBody, locals, securityHeaders, type SessionInfo } from "./session.js";
+import type { Site } from "./sites.js";
 import type { PendingAuthorization } from "./store.js";
 
 /** Anthropic's published outbound ranges (Claude's connectors). */
@@ -34,8 +35,9 @@ export function issuerOf(publicUrl: URL): string {
   return publicUrl.href.replace(/\/+$/, "");
 }
 
-export function authorizationServerMetadata(ctx: WebContext) {
-  const base = issuerOf(ctx.publicUrl);
+/** The authorization server metadata of one address (the main one unless given). */
+export function authorizationServerMetadata(ctx: WebContext, site: Site = ctx.sites.main) {
+  const base = site.issuer;
   const settings = ctx.store.getSettings();
   return {
     issuer: base,
@@ -57,14 +59,15 @@ export function authorizationServerMetadata(ctx: WebContext) {
   };
 }
 
-export function protectedResourceMetadata(ctx: WebContext) {
+/** The protected resource metadata of one address: its MCP URL and its own issuer. */
+export function protectedResourceMetadata(ctx: WebContext, site: Site = ctx.sites.main) {
   return {
-    resource: ctx.mcpUrl.href,
-    authorization_servers: [issuerOf(ctx.publicUrl)],
+    resource: site.mcpUrl.href,
+    authorization_servers: [site.issuer],
     scopes_supported: [SCOPE],
     bearer_methods_supported: ["header"],
     resource_name: "Suunto workouts and health data",
-    resource_documentation: `${issuerOf(ctx.publicUrl)}/`,
+    resource_documentation: `${site.issuer}/`,
   };
 }
 
@@ -116,8 +119,10 @@ export function oauthRoutes(ctx: WebContext): Router {
 
   // Discovery documents (RFC 8414 / RFC 9728). The protected resource metadata is served both at
   // the root and at the path-specific location for /mcp.
-  const sendAs = (_req: Request, res: Response) => res.json(authorizationServerMetadata(ctx));
-  const sendPrm = (_req: Request, res: Response) => res.json(protectedResourceMetadata(ctx));
+  // Each address answers for itself (sites.ts), so an app that uses an older address keeps
+  // getting that address's issuer and MCP URL.
+  const sendAs = (req: Request, res: Response) => res.json(authorizationServerMetadata(ctx, ctx.sites.forRequest(req)));
+  const sendPrm = (req: Request, res: Response) => res.json(protectedResourceMetadata(ctx, ctx.sites.forRequest(req)));
   r.options(/^\/\.well-known\/.*/, cors, (_req, res) => void res.status(204).end());
   r.get("/.well-known/oauth-authorization-server", cors, sendAs);
   r.get("/.well-known/oauth-authorization-server/mcp", cors, sendAs);

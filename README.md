@@ -2,7 +2,7 @@
 
 **MCP for Suunto** is an [MCP](https://modelcontextprotocol.io) server that lets **any AI app** (Claude, ChatGPT, Codex, VS Code, Cursor and others) read your **Suunto** data: workouts, daily steps and energy, 24/7 heart rate, sleep, recovery, routes and points of interest. It can also add routes and points of interest to your Suunto App, and from there they can sync to your watch. Ask in your own words: "How far did I run this month?", "How did I sleep this week?", "Compare my last two trail runs", "Add this GPX route to my Suunto App".
 
-You can use the hosted service at [suunto.mcp.visin.ch](https://suunto.mcp.visin.ch) (MCP address `https://suunto.mcp.visin.ch/mcp`) or run your own copy. The command, the npm package and the Docker image are called `suunto-mcp`.
+You can use the hosted service at [suunto.mcp.visin.ch](https://suunto.mcp.visin.ch) (MCP address `https://suunto.mcp.visin.ch/mcp`) or run your own copy. All MCP servers by the same author are listed at [mcp.visin.ch](https://mcp.visin.ch). The command, the npm package and the Docker image are called `suunto-mcp`.
 
 > **Independent project.** MCP for Suunto is an independent open-source project by Marco Visin. It uses the official Suunto Cloud API, but it is not made by, affiliated with, or endorsed by Suunto. Suunto is a registered trademark of Suunto Oy. The logo is our own artwork, not Suunto's.
 >
@@ -226,7 +226,7 @@ Set both `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the service is online as soon as th
       name: your-proxy-network
   ```
 
-  **Traefik** with the Docker provider also needs labels. Use the entrypoint and certificate resolver names of your Traefik (`docker inspect` another routed container, such as MCP for PADI, to see them):
+  **Traefik** with the Docker provider also needs labels. Use the entrypoint and certificate resolver names of your Traefik (`docker inspect` another routed container, such as MCP for PADI, to see them). One router per host name, so each name gets its own certificate (with all names in one router, Traefik asks for one certificate, and one name without DNS blocks them all). Keep only the routers for the names you use:
 
   ```yaml
   services:
@@ -235,10 +235,22 @@ Set both `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the service is online as soon as th
       labels:
         - traefik.enable=true
         - traefik.docker.network=your-proxy-network
+        - traefik.http.services.suunto-mcp.loadbalancer.server.port=3000
+        # The main address (DOMAIN)
         - traefik.http.routers.suunto-mcp.rule=Host(`suunto.mcp.visin.ch`)
         - traefik.http.routers.suunto-mcp.entrypoints=websecure
         - traefik.http.routers.suunto-mcp.tls.certresolver=myresolver
-        - traefik.http.services.suunto-mcp.loadbalancer.server.port=3000
+        - traefik.http.routers.suunto-mcp.service=suunto-mcp
+        # An older address (ALIAS_DOMAINS)
+        - traefik.http.routers.suunto-mcp-old.rule=Host(`old-suunto-mcp.example.com`)
+        - traefik.http.routers.suunto-mcp-old.entrypoints=websecure
+        - traefik.http.routers.suunto-mcp-old.tls.certresolver=myresolver
+        - traefik.http.routers.suunto-mcp-old.service=suunto-mcp
+        # The hub page (HUB_DOMAIN)
+        - traefik.http.routers.suunto-mcp-hub.rule=Host(`mcp.example.com`)
+        - traefik.http.routers.suunto-mcp-hub.entrypoints=websecure
+        - traefik.http.routers.suunto-mcp-hub.tls.certresolver=myresolver
+        - traefik.http.routers.suunto-mcp-hub.service=suunto-mcp
   networks:
     proxy:
       external: true
@@ -259,12 +271,24 @@ Set both `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the service is online as soon as th
   Then point the proxy at `127.0.0.1:HOST_PORT`: for nginx see [deploy/nginx.conf.example](deploy/nginx.conf.example); for Caddy:
 
   ```
-  suunto.mcp.visin.ch {
+  # Other addresses (ALIAS_DOMAINS) and the hub (HUB_DOMAIN) go here too, and in the certificate:
+  suunto.mcp.visin.ch, old-suunto-mcp.example.com, mcp.example.com {
       reverse_proxy 127.0.0.1:3002
   }
   ```
 
-- **No proxy on the server**: add `COMPOSE_PROFILES=caddy` to `.env`. The bundled Caddy then answers on ports 80 and 443 and gets a Let's Encrypt certificate by itself. Only one service on a machine can do this: if MCP for PADI or MCP for iCloud uses its bundled Caddy already, use a shared proxy instead.
+- **No proxy on the server**: add `COMPOSE_PROFILES=caddy` to `.env`. The bundled Caddy then answers on ports 80 and 443 and gets a Let's Encrypt certificate by itself (for `DOMAIN` only: other addresses and the hub need a proxy of your own). Only one service on a machine can do this: if MCP for PADI or MCP for iCloud uses its bundled Caddy already, use a shared proxy instead.
+
+**More than one address.** The Caddy and Traefik examples above route three host names to the service: the main one (`DOMAIN`), an older address that apps and directory listings still use (`ALIAS_DOMAINS` in `.env`), and the hub page that lists the operator's MCP servers (`HUB_DOMAIN`). The hub shows this service first, then the operator's other MCP servers, which run elsewhere; they are listed in [src/web/hub-servers.ts](src/web/hub-servers.ts) (today [MCP for PADI](https://github.com/Mrc527/PADI-MCP) at `padi.mcp.visin.ch`, [MCP for iCloud](https://github.com/Mrc527/icloud-mcp) at `icloud.mcp.visin.ch` and [MCP for Telegram](https://github.com/Mrc527/telegram-mcp) at `telegram.mcp.visin.ch`). Each one needs a DNS record for the server and a certificate; with nginx, add the names to `server_name` and to the certificate (or one `server` block per name). The proxy must pass the original `Host` header on (Caddy, Traefik and the nginx example do): the service tells the addresses apart by it, or by `X-Forwarded-Host` when `TRUST_PROXY` is set. List only the host names you use.
+
+**Moving to a new address** without breaking connected apps (the order matters):
+
+1. Deploy a version that knows `ALIAS_DOMAINS` (0.4.0 or later) with `.env` unchanged. Nothing changes yet.
+2. Add DNS records for the new names (the new main address, and the hub if you want one).
+3. Route the new names to the service in the proxy, and check that each one answers with a valid certificate: `curl https://NEW-NAME/healthz`. Until `.env` changes, they show the same service as the old address.
+4. In one edit of `.env`, set `DOMAIN` to the new address and add the previous `DOMAIN` to `ALIAS_DOMAINS` (keep the older ones there too), and set `HUB_DOMAIN` if you use it. Then run `docker compose up -d` in that folder. Never change `DOMAIN` without adding the previous one to `ALIAS_DOMAINS`: apps connected through it would lose their connection.
+5. Check that the old address still answers for itself: `curl https://OLD-NAME/.well-known/oauth-authorization-server` must show `"issuer":"https://OLD-NAME"`. Requests for host names that are not configured are refused (HTTP 421), and the server log says so for each one.
+6. Only then publish the new address to the MCP Registry (see below), and ask directories that list the old address to change it if you want.
 
 **5. Add the secrets in GitHub.**
 
@@ -324,7 +348,7 @@ In pull mode the GitHub secrets and variables that SSH deploys write to `.env` (
 
 Run the server commands as the deploy user, in its folder: `sudo -iu deploy`, then `cd suunto-mcp`. Do not run `deploy.sh` as root; it stops with a message if you try.
 
-- **Roll back**: *Actions > CI/CD > Run workflow*, choose `main` and `rollback`. Or on the server: `./deploy.sh rollback`. This goes back one version; a second rollback does nothing. To deploy an older version, open its run in the Actions list and re-run its *Deploy* job (GitHub allows this for 30 days), or revert the change on `main` and push. In pull mode only the server can roll back: `./pull-deploy.sh rollback`. The timer only deploys an image that never ran on the server, so a rollback, or `./deploy.sh deploy` of an older image by hand, stays until a newer image is published. Re-running an old *Deploy* job does not deploy anything in pull mode; revert on `main` instead.
+- **Roll back**: *Actions > CI/CD > Run workflow*, choose `main` and `rollback`. Or on the server: `./deploy.sh rollback`. This goes back one version; a second rollback does nothing. Versions before 0.4.0 ignore `ALIAS_DOMAINS` and `HUB_DOMAIN`: before going back that far after moving to a new address, set `DOMAIN` back to the old address in `.env`, otherwise apps connected through the old address lose their connection. To deploy an older version, open its run in the Actions list and re-run its *Deploy* job (GitHub allows this for 30 days), or revert the change on `main` and push. In pull mode only the server can roll back: `./pull-deploy.sh rollback`. The timer only deploys an image that never ran on the server, so a rollback, or `./deploy.sh deploy` of an older image by hand, stays until a newer image is published. Re-running an old *Deploy* job does not deploy anything in pull mode; revert on `main` instead.
 - **See what runs**: `./deploy.sh status` shows the running image, the previous one and the last deploys. `docker compose logs -f` follows the logs. The full output of each deploy is in `.deploy/deploy.log`, and in pull mode also in `journalctl -u suunto-mcp-pull-deploy.service`.
 - **Change settings**: edit `.env`, then run `docker compose up -d` (or deploy again). If the Suunto keys are GitHub secrets, change them there and deploy again: a deploy writes them over the values in `.env`.
 - **Back up**: deploys keep database copies inside the Docker volume, on the same disk. To keep a copy somewhere else, run `./deploy.sh backup`, then copy the backups and the encryption key out of the volume and off the server, for example:
@@ -405,11 +429,13 @@ Environment variables for `--web`:
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PUBLIC_URL` | `http://localhost:PORT` | The public HTTPS address of the server, e.g. `https://suunto-mcp.example.com`. The MCP endpoint is `PUBLIC_URL/mcp`. The server answers only requests for this host name (the `Host` header); when it is a loopback address (`localhost`, `127.0.0.1`, `[::1]`), any loopback name works. Other names get HTTP 421. `/healthz` answers for any name. |
+| `PUBLIC_URL` | `http://localhost:PORT` | The public HTTPS address of the server, e.g. `https://suunto-mcp.example.com`. The MCP endpoint is `PUBLIC_URL/mcp`. This is the main address: every page lives here and it is the address shown everywhere. The server answers requests for this host name (the `Host` header), the ones in `ALIAS_DOMAINS` and the one in `HUB_DOMAIN`; when the main one is a loopback address (`localhost`, `127.0.0.1`, `[::1]`), any loopback name works. Other names get HTTP 421. `/healthz` answers for any name. |
+| `ALIAS_DOMAINS` | | Other host names for the same service, separated by commas, e.g. an older address (`old-suunto-mcp.example.com`). The MCP endpoint and sign-in for AI apps work there on that address's own terms (its own discovery documents and issuer, tokens bound to its MCP URL), so apps and directory listings that use it keep working. Pages redirect to `PUBLIC_URL`. In the Docker setup, set it in `.env`. |
+| `HUB_DOMAIN` | | Host name of a hub page that lists the operator's MCP servers (e.g. `mcp.visin.ch`). It has no sign-in and sets no cookie except the language. In the Docker setup, set it in `.env`. |
 | `PORT` / `HOST` | `3000` / `127.0.0.1` | Where the server listens (`--port`, `--host`). The Docker image listens on `0.0.0.0`. |
 | `DATA_DIR` | `./data` | Folder for the SQLite database (`suunto-mcp.db`) and the generated encryption key. |
 | `MASTER_KEY` | generated | 32-byte key (64 hex or 44 base64 characters) that encrypts the stored Suunto tokens. If unset, one is created in `DATA_DIR/master.key`. `MASTER_KEY_FILE` reads it from a file. Losing it means every user has to connect Suunto again on the account page. |
-| `TRUST_PROXY` | (off) | Set to `1` behind one reverse proxy so client IPs (rate limits) are read from `X-Forwarded-For`. |
+| `TRUST_PROXY` | (off) | Set to `1` behind one reverse proxy so client IPs (rate limits) are read from `X-Forwarded-For`, and the requested host name (for `ALIAS_DOMAINS` and `HUB_DOMAIN`) from `X-Forwarded-Host` when the proxy sends it (otherwise from `Host`). |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | | Create this administrator account on first start (`ADMIN_PASSWORD_FILE` also works). |
 | `SUUNTO_CLIENT_ID` | (none) | The client id of your app in the Suunto API Zone. See [Suunto API Zone setup](#suunto-api-zone-setup). |
 | `SUUNTO_CLIENT_SECRET` | (none) | The client secret of that app. `SUUNTO_CLIENT_SECRET_FILE` reads it from a file. |

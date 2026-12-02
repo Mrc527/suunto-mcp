@@ -13,7 +13,7 @@ export default {
   "admin.overview.title": "Vue d'ensemble",
   "admin.overview.mcpUrl": "Adresse du serveur MCP",
   "admin.overview.publicUrl": "URL publique",
-  "admin.overview.version": "Version",
+  "admin.overview.otherAddresses": "Autres adresses",  "admin.overview.otherAddressesHint": "Le serveur MCP répond aussi à ces adresses (pour les apps et les annuaires qui les utilisent). Les pages redirigent vers l'URL publique.",  "admin.overview.hub": "Page hub",  "admin.overview.version": "Version",
   "admin.overview.users": "Utilisateurs",
   "admin.overview.userCount": "{n} ({suunto} avec Suunto connecté)",
   "admin.overview.requests": "Demandes d'accès",

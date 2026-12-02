@@ -13,7 +13,7 @@ import { CATALOGS, type MessageKey } from "../../src/web/i18n/index.js";
 import { en } from "../../src/web/i18n/en/index.js";
 import { createWebApp, type WebApp } from "../../src/web/server.js";
 import { MOCK_USERNAME, startMockSuunto, type MockSuunto } from "../helpers/mock-suunto.js";
-import { Browser, connectSuunto, setBase } from "../helpers/web-client.js";
+import { Browser, connectSuunto, requestAs, setBase } from "../helpers/web-client.js";
 
 let web: WebApp;
 let server: Server;
@@ -55,6 +55,7 @@ beforeAll(async () => {
     host: "127.0.0.1",
     port: 0,
     dataDir: ":memory:",
+    hubDomain: "hub.example",
     // The mock Suunto (its hosts and app keys): nothing is ever sent to Suunto.
     operator: mock.env(),
     log: () => {},
@@ -75,7 +76,7 @@ afterAll(async () => {
 const ALLOWED = [
   /^[\s\d.,:;!?()[\]{}<>/\\|+*=#%&@'"`~^_·\u2013-]*$/, // numbers and punctuation (· in page titles, – for "no value")
   // Product and brand names, and technical names
-  /^\s*(MCP for Suunto|Suunto|Suunto App|Suunto API|Suunto Cloud API|Suunto API Zone|MCP|OAuth|FIT|GPX|HTTP|JSON|YAML|SMTP|UTC|ms|ok)\s*$/,
+  /^\s*(MCP for Suunto|MCP for iCloud|MCP for PADI|MCP for Telegram|Suunto|Suunto App|Suunto API|Suunto Cloud API|Suunto API Zone|MCP|OAuth|FIT|GPX|HTTP|JSON|YAML|SMTP|UTC|ms|ok)\s*$/,
   /^\s*(English|Italiano|Deutsch|Français|Español|简体中文)\s*$/, // the language menu names each language in itself
   // Names of AI apps (not translated)
   /^\s*(Claude|Claude Code|ChatGPT|Gemini|Gemini CLI|Google Antigravity|Le Chat \(Mistral\)|Perplexity|Codex|Cursor|VS Code|VS Code Insiders|Visual Studio|GitHub Copilot CLI|Windsurf \(Devin Desktop\)|Zed|Kiro|Cline|Warp|Raycast|LM Studio|Goose|Jan|Msty Studio|Open WebUI|LibreChat|n8n|JetBrains IDEs)\s*$/,
@@ -83,6 +84,7 @@ const ALLOWED = [
   /^\s*chat\.mistral\.ai\s*$/,
   /^\s*[\w.+-]+@[\w.-]+\s*$/, // e-mail addresses
   /^\s*[\w-]+(\.[\w-]+)+(\s+[\w-]+(\.[\w-]+)+)*\s*$/, // domain names (example.com, "claude.ai claude.com")
+  /^\s*·\s*[\w-]+(\.[\w-]+)+\s*$/, // the hub's host name after its page titles ("· hub.example")
   /^\s*(linux|darwin|win32|freebsd)\s*$/, // the server's platform on the admin page
   /^\s*[A-Z?]{1,2}\s*$/, // initials in the avatar
   /^\s*https?:\/\/\S+\s*$/, // addresses
@@ -198,6 +200,14 @@ describe("every visible text is translated", () => {
     expect(others).toEqual([]);
     // Connect again: the test request works this time.
     expect((await connectSuunto(admin)).res.headers.get("location")).toBe("/account?m=connected");
+  });
+
+  it("hub page and its not-found page", async () => {
+    for (const path of ["/", "/nothing-here"]) {
+      const res = await requestAs("hub.example", path, { headers: { accept: "text/html", cookie: "sum_lang=it" } });
+      expect(res.text, path).toContain('<html lang="it">');
+      expect(unmarked(res.text), path).toEqual([]);
+    }
   });
 
   it("admin page", async () => {

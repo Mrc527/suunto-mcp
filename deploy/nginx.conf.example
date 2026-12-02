@@ -6,6 +6,8 @@
 # in proxy_pass (3000 unless another service already uses that port on the same machine).
 server {
     listen 443 ssl http2;
+    # Other addresses (ALIAS_DOMAINS) and the hub (HUB_DOMAIN) go here too, and in the certificate:
+    #   server_name suunto-mcp.example.com old-suunto-mcp.example.com mcp.example.com;
     server_name suunto-mcp.example.com;
 
     ssl_certificate     /etc/letsencrypt/live/suunto-mcp.example.com/fullchain.pem;

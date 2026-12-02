@@ -5,6 +5,7 @@
  * CONTACT_EMAIL in operator.ts and POLICY_URL here.
  */
 
+import type { Sites } from "./sites.js";
 import express, { type Router } from "express";
 import { CONTACT_EMAIL } from "./operator.js";
 
@@ -19,23 +20,26 @@ export const SECURITY_POLICY_URL: string | undefined = undefined;
 
 const CACHE = "public, max-age=86400";
 
-/** The file's text. The canonical address is built from the public URL of this server. */
-export function securityTxt(publicUrl: URL): string {
-  const base = publicUrl.href.endsWith("/") ? publicUrl.href : `${publicUrl.href}/`;
-  const canonical = new URL(".well-known/security.txt", base).href;
+/**
+ * The file's text. Its canonical addresses are built from the public URL of this server, and with
+ * several addresses (sites.ts) there is one for each: the same file is served on all of them.
+ */
+export function securityTxt(where: URL | Sites): string {
+  const bases = where instanceof URL ? [where] : [...where.all().map((s) => s.publicUrl), ...(where.hub ? [where.hub] : [])];
+  const canonical = bases.map((u) => new URL(".well-known/security.txt", u.href.endsWith("/") ? u.href : `${u.href}/`).href);
   return [
     `Contact: mailto:${CONTACT_EMAIL}`,
     `Expires: ${SECURITY_TXT_EXPIRES}`,
     "Preferred-Languages: en, it, de",
-    `Canonical: ${canonical}`,
+    ...canonical.map((c) => `Canonical: ${c}`),
     ...(SECURITY_POLICY_URL ? [`Policy: ${SECURITY_POLICY_URL}`] : []),
     "",
   ].join("\n");
 }
 
-export function securityTxtRoutes(publicUrl: URL): Router {
+export function securityTxtRoutes(where: URL | Sites): Router {
   const r = express.Router();
-  const body = securityTxt(publicUrl);
+  const body = securityTxt(where);
   r.get("/.well-known/security.txt", (_req, res) => {
     res.setHeader("cache-control", CACHE);
     res.setHeader("x-content-type-options", "nosniff");

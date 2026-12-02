@@ -7,6 +7,35 @@ export function setBase(url: string): void {
   base = url;
 }
 
+/**
+ * A request to the test server as if it was sent to another host name (the Host header that
+ * fetch cannot set), for servers that answer on several addresses. `base` gives the port.
+ */
+export async function requestAs(
+  host: string,
+  path: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string } = {},
+): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; text: string; json: () => any }> {
+  const { request } = await import("node:http");
+  const target = new URL(base);
+  return new Promise((resolve, reject) => {
+    const req = request(
+      { host: target.hostname, port: target.port, path, method: init.method ?? "GET", headers: { host: `${host}:${target.port}`, ...init.headers } },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => {
+          const text = Buffer.concat(chunks).toString();
+          resolve({ status: res.statusCode ?? 0, headers: res.headers, text, json: () => JSON.parse(text) });
+        });
+      },
+    );
+    req.on("error", reject);
+    if (init.body !== undefined) req.write(init.body);
+    req.end();
+  });
+}
+
 /** fetch with a cookie jar and no automatic redirects. */
 export class Browser {
   jar = new Map<string, string>();

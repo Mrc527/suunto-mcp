@@ -30,6 +30,7 @@ import {
   type OAuthServerProvider,
 } from "@modelcontextprotocol/server-legacy/auth";
 import { sha256 } from "./crypto.js";
+import type { Site, Sites } from "./sites.js";
 import type { Store } from "./store.js";
 
 function invalidToken(message: string): OAuthError {
@@ -53,10 +54,12 @@ const REFRESH_REUSE_GRACE_MS = 60_000;
 
 export interface OAuthProviderOptions {
   store: Store;
-  /** Issuer identifier exactly as published in the metadata (no trailing slash). */
-  issuer: string;
-  /** The protected resource (MCP endpoint) URL. */
-  mcpUrl: URL;
+  /**
+   * The addresses this server answers on. Each has its own issuer and MCP URL: a token is bound to
+   * the MCP URL of the address it was requested for, and the answer to an authorization request
+   * names the issuer of that address (RFC 9207).
+   */
+  sites: Sites;
   /** Allow client metadata documents on private/loopback addresses (tests only). */
   allowPrivateMetadataHosts?: boolean;
   log: (m: string) => void;
@@ -419,14 +422,21 @@ export class OAuthProvider implements OAuthServerProvider {
     return client;
   }
 
-  private checkResource(resource: URL | string | undefined): string {
-    const expected = this.opts.mcpUrl.href;
-    if (resource === undefined) return expected;
+  /**
+   * The site a requested resource belongs to: its MCP URL, or its origin (some clients send the
+   * origin). Without a resource, `fallback` (the address the request came to, or the main one).
+   */
+  private siteForResource(resource: URL | string | undefined, fallback: Site = this.opts.sites.main): Site {
+    if (resource === undefined) return fallback;
     const r = typeof resource === "string" ? resource : resource.href;
-    const norm = (s: string) => s.replace(/\/+$/, "");
-    // Accept the MCP URL itself or the server origin (some clients send the origin).
-    if (norm(r) === norm(expected) || norm(r) === norm(this.opts.mcpUrl.origin)) return expected;
-    throw new InvalidTargetError(`Unknown resource ${r}; this server only issues tokens for ${expected}`);
+    const found = this.opts.sites.forResource(r);
+    if (found) return found;
+    const known = this.opts.sites.all().map((s) => s.mcpUrl.href).join(", ");
+    throw new InvalidTargetError(`Unknown resource ${r}; this server only issues tokens for ${known}`);
+  }
+
+  private checkResource(resource: URL | string | undefined): string {
+    return this.siteForResource(resource).mcpUrl.href;
   }
 
   /** There is a single scope; unknown requested scopes (openid, offline_access, ...) are ignored. */
@@ -438,7 +448,11 @@ export class OAuthProvider implements OAuthServerProvider {
     if (!this.redirectAllowed(params.redirectUri)) {
       throw new AccessDeniedError("This server does not accept this application");
     }
-    const resource = this.checkResource(params.resource);
+    // The answer names the issuer of the address this request came to, the one whose discovery
+    // document the app read (RFC 9207). The token is for the resource the app asked for, which
+    // may be another of this server's addresses (RFC 8707); without one, this address's.
+    const requestSite = this.opts.sites.forRequest(res.req);
+    const resource = this.siteForResource(params.resource, requestSite).mcpUrl.href;
     const scopes = this.grantedScopes(params.scopes);
     const pending = this.store.savePending({
       clientId: client.client_id,
@@ -447,8 +461,11 @@ export class OAuthProvider implements OAuthServerProvider {
       ...(params.state !== undefined ? { state: params.state } : {}),
       scopes,
       resource,
+      issuer: requestSite.issuer,
     });
-    res.redirect(302, `/oauth/consent?request=${encodeURIComponent(pending.id)}`);
+    // People sign in and answer on the main address, whichever address the app uses.
+    const consent = `/oauth/consent?request=${encodeURIComponent(pending.id)}`;
+    res.redirect(302, requestSite.main ? consent : `${this.opts.sites.main.issuer}${consent}`);
   }
 
   async challengeForAuthorizationCode(client: OAuthClientInformationFull, authorizationCode: string): Promise<string> {
@@ -511,7 +528,7 @@ export class OAuthProvider implements OAuthServerProvider {
     }
     if (record.expiresAt < Date.now()) throw new InvalidGrantError("Refresh token expired");
     if (scopes?.length && !scopes.includes(SCOPE)) throw new InvalidScopeError(`Only the "${SCOPE}" scope can be granted`);
-    if (resource !== undefined && this.checkResource(resource) !== (record.resource ?? this.opts.mcpUrl.href)) {
+    if (resource !== undefined && this.checkResource(resource) !== (record.resource ?? this.opts.sites.main.mcpUrl.href)) {
       throw new InvalidTargetError("resource does not match");
     }
     const user = this.store.getUser(record.userId);
@@ -551,7 +568,7 @@ export class OAuthProvider implements OAuthServerProvider {
       clientId: record.clientId,
       scopes: record.scopes,
       expiresAt: Math.floor(record.expiresAt / 1000),
-      resource: new URL(record.resource ?? this.opts.mcpUrl.href),
+      resource: new URL(record.resource ?? this.opts.sites.main.mcpUrl.href),
       extra: { userId: user.id },
     };
   }
@@ -583,7 +600,7 @@ export class OAuthProvider implements OAuthServerProvider {
     const target = new URL(pending.redirectUri);
     target.searchParams.set("code", code);
     if (pending.state !== undefined) target.searchParams.set("state", pending.state);
-    target.searchParams.set("iss", this.opts.issuer);
+    target.searchParams.set("iss", pending.issuer ?? this.opts.sites.main.issuer);
     this.store.markPendingApproved(pending, target.href, 120_000, userId);
     return target.href;
   }
@@ -597,7 +614,7 @@ export class OAuthProvider implements OAuthServerProvider {
     target.searchParams.set("error", "access_denied");
     target.searchParams.set("error_description", "The user denied access");
     if (pending.state !== undefined) target.searchParams.set("state", pending.state);
-    target.searchParams.set("iss", this.opts.issuer);
+    target.searchParams.set("iss", pending.issuer ?? this.opts.sites.main.issuer);
     return target.href;
   }
 }
