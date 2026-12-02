@@ -140,7 +140,7 @@ Three more rules keep one question from spending many calls or running too long:
 
 ### Deploy with GitHub Actions (CI/CD)
 
-The workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) tests every pull request and deploys every push to `main` to your own server: over SSH (the default), or, for a server GitHub cannot reach, by the server itself ([pull mode](#pull-mode-a-server-github-cannot-reach)). The default server is `nebula.visin.ch`, and the hosted service runs there as `suunto.mcp.visin.ch`, next to MCP for PADI and MCP for iCloud.
+The workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) tests every pull request and deploys every push to `main` to your own server: over SSH (the default), or, for a server GitHub cannot reach, by the server itself ([pull mode](#pull-mode-a-server-github-cannot-reach)). The default server is `node1.tail79305a.ts.net`, and the hosted service runs there as `suunto.mcp.visin.ch`, next to MCP for PADI and MCP for iCloud.
 
 What happens on a push to `main`:
 
@@ -162,7 +162,7 @@ Pull requests only run steps 1 and 2, and nothing is published. Deploys never ru
 
 **Shortcut for Ubuntu servers:** [deploy/server/setup-server.sh](deploy/server/setup-server.sh) does steps 1 to 3 and prepares the secrets for step 5. Copy it to the server (for example paste it into `nano setup-server.sh`), run `sudo bash setup-server.sh` and answer its questions: the host names, how your reverse proxy reaches the service, the administrator account and the three Suunto app keys (the secret and the key are not shown while you paste them; press Enter to skip them for now). It writes the two GitHub secrets to a file only root can read and prints what to do next. You still need step 4 (DNS, and the reverse proxy unless you use Traefik) and to add the secrets in GitHub. The steps below explain what it does.
 
-**Sharing a server with MCP for PADI and MCP for iCloud.** The services can run on the same machine (they do on `nebula.visin.ch`). They share the `deploy` user, but each has its own folder (`~/suunto-mcp`), its own SSH key for GitHub and its own host name. With Traefik in Docker (as on `nebula.visin.ch`) none of them needs a port on the machine: Traefik reaches each one over a shared Docker network, and `setup-server.sh` suggests the network, entrypoint and certificate resolver of a container Traefik already routes (for example MCP for PADI). Only a proxy installed on the machine itself (nginx, Caddy) needs a local port per service. `setup-server.sh` asks which case you have and writes the matching `compose.override.yml`.
+**Sharing a server with MCP for PADI and MCP for iCloud.** The services can run on the same machine (they do on `node1.tail79305a.ts.net`). They share the `deploy` user, but each has its own folder (`~/suunto-mcp`), its own SSH key for GitHub and its own host name. With Traefik in Docker (as on `node1.tail79305a.ts.net`) none of them needs a port on the machine: Traefik reaches each one over a shared Docker network, and `setup-server.sh` suggests the network, entrypoint and certificate resolver of a container Traefik already routes (for example MCP for PADI). Only a proxy installed on the machine itself (nginx, Caddy) needs a local port per service. `setup-server.sh` asks which case you have and writes the matching `compose.override.yml`.
 
 **1. Prepare the server.** Install Docker Engine with the Compose plugin ([instructions](https://docs.docker.com/engine/install/)). Then create a user that is only used for deploys (works on Ubuntu and Oracle Linux; skip this if the user exists already, for example from MCP for PADI):
 
@@ -295,10 +295,10 @@ Set both `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the service is online as soon as th
 | Secret | Value |
 | --- | --- |
 | `DEPLOY_SSH_KEY` | The content of the private key file `suunto-mcp-deploy`. |
-| `DEPLOY_KNOWN_HOSTS` | The output of `ssh-keyscan -t ed25519 nebula.visin.ch`. |
+| `DEPLOY_KNOWN_HOSTS` | The output of `ssh-keyscan -t ed25519 node1.tail79305a.ts.net`. |
 | `SUUNTO_CLIENT_ID`, `SUUNTO_CLIENT_SECRET`, `SUUNTO_SUBSCRIPTION_KEY` | Optional: the [Suunto app keys](#suunto-api-zone-setup). When all three are set, every deploy writes them to `.env` on the server (and they win over what is there). When none is set, the server keeps the keys in its `.env`. Setting only some of them stops the deploy with a message. The client id may also be a variable instead of a secret. |
 
-Check the host key before you save it: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server must show the same fingerprint as `ssh-keyscan -t ed25519 nebula.visin.ch | ssh-keygen -lf -` on your computer. After saving the secrets you can delete the private key file from your computer. You can reuse the deploy key of MCP for PADI if it is already allowed for the `deploy` user, but a key per service is easier to replace.
+Check the host key before you save it: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server must show the same fingerprint as `ssh-keyscan -t ed25519 node1.tail79305a.ts.net | ssh-keygen -lf -` on your computer. After saving the secrets you can delete the private key file from your computer. You can reuse the deploy key of MCP for PADI if it is already allowed for the `deploy` user, but a key per service is easier to replace.
 
 Where to put them depends on your GitHub plan and on whether the repository is private:
 
@@ -311,7 +311,7 @@ Optional variables (*Settings > Secrets and variables > Actions > Variables*):
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `DEPLOY_HOST` | `nebula.visin.ch` | SSH host name of the server. |
+| `DEPLOY_HOST` | `node1.tail79305a.ts.net` | SSH host name of the server. |
 | `DEPLOY_USER` | `deploy` | SSH user. |
 | `DEPLOY_PORT` | `22` | SSH port. For another port, create `DEPLOY_KNOWN_HOSTS` with `ssh-keyscan -p PORT`. |
 | `DEPLOY_PATH` | `suunto-mcp` | Folder on the server, relative to the user's home folder or absolute. |

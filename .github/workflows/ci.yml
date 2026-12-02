@@ -2,7 +2,7 @@
 #
 # Pull requests: tests, plus a test build of the Docker image for linux/amd64 and linux/arm64.
 # Push to main:  tests, then the image is published to ghcr.io and deployed over SSH to the
-#                server (nebula.visin.ch unless the DEPLOY_HOST variable says otherwise).
+#                server (node1.tail79305a.ts.net unless the DEPLOY_HOST variable says otherwise).
 #                With the variable DEPLOY_MODE=pull the server deploys the new image by itself
 #                (deploy/server/pull-deploy.sh, a systemd timer) and this workflow only waits until
 #                https://SUUNTO_DOMAIN/healthz reports the image this run built.
@@ -193,7 +193,7 @@ jobs:
     env:
       # ssh: copy the files and run deploy.sh over SSH. pull: the server deploys by itself.
       DEPLOY_MODE: ${{ vars.DEPLOY_MODE || 'ssh' }}
-      DEPLOY_HOST: ${{ vars.DEPLOY_HOST || 'nebula.visin.ch' }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST || 'node1.tail79305a.ts.net' }}
       DEPLOY_USER: ${{ vars.DEPLOY_USER || 'deploy' }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH || 'suunto-mcp' }}
@@ -275,7 +275,7 @@ jobs:
       cancel-in-progress: false
     env:
       DEPLOY_MODE: ${{ vars.DEPLOY_MODE || 'ssh' }}
-      DEPLOY_HOST: ${{ vars.DEPLOY_HOST || 'nebula.visin.ch' }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST || 'node1.tail79305a.ts.net' }}
       DEPLOY_USER: ${{ vars.DEPLOY_USER || 'deploy' }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH || 'suunto-mcp' }}
