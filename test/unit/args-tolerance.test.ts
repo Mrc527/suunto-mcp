@@ -564,6 +564,7 @@ describe("over HTTP", () => {
     expect(callerName(store, "c-long-host")).toBe("a.".repeat(40) + "example");
     const host300 = "a.".repeat(150) + "example";
     expect(callerName(store, "c-300-host")).toBe(host300.slice(0, 253) + "...");
+    expect(callerName(store, "c-unknown")).toBeUndefined();
     expect(callerName(store, undefined)).toBeUndefined();
   });
 

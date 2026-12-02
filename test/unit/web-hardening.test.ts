@@ -197,9 +197,10 @@ describe("the Host header", () => {
       // A rebound page sends its own host; the attacker adds a trusted header naming this server.
       const foreign = await getWithHost(url("/signup"), "attacker.example", "GET", { "x-forwarded-host": "suunto.example.com" });
       expect(foreign.status).toBe(421);
+      // Even a loopback Host (a proxy that rewrites it) cannot borrow a trusted name from
+      // X-Forwarded-Host: the 421 is decided on the Host header only.
+      expect((await getWithHost(url("/signup"), new URL(run.base).host, "GET", { "x-forwarded-host": "suunto.example.com" })).status).toBe(421);
       expect(run.web.ctx.store.countUsers()).toBe(0);
-      // A proxy that rewrites the Host header to a loopback address, presenting the real name, still works.
-      expect((await getWithHost(url("/signup"), new URL(run.base).host, "GET", { "x-forwarded-host": "suunto.example.com" })).status).toBe(200);
     } finally {
       await run.stop();
     }

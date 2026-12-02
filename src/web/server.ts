@@ -448,8 +448,8 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
       res.redirect(307, `${sites.main.issuer}${req.originalUrl.startsWith("/") ? req.originalUrl : `/${req.originalUrl}`}`);
       return;
     }
-    const host = (req.hostname ?? "").toLowerCase();
-    if (!sites.isKnown(req) && unknownHosts.size < 20 && /^[a-z0-9.-]{1,253}$/.test(host) && !/^(localhost|127\.\d+\.\d+\.\d+)$/.test(host) && !unknownHosts.has(host)) {
+    const host = hostNameOf(req.headers.host) ?? "";
+    if (!sites.isKnownHost(host) && unknownHosts.size < 20 && /^[a-z0-9.-]{1,253}$/.test(host) && !/^(localhost|127\.\d+\.\d+\.\d+)$/.test(host) && !unknownHosts.has(host)) {
       unknownHosts.add(host);
       opts.log(`warning: a request for ${host}, which is neither the public URL, ALIAS_DOMAINS nor HUB_DOMAIN, is refused`);
     }
@@ -461,12 +461,12 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
   app.get("/healthz", (_req, res) => void res.json({ status: "ok", version: VERSION, ...build }));
   // Every other request must name this server (the health check above is asked by address).
   // The decision uses the Host header only: with a trusted proxy req.hostname also reads the
-  // client's X-Forwarded-Host (a web page sets it freely, so a 421 would not happen). The
-  // proxy-aware name is trusted for a loopback Host header only: only something on the machine
-  // presents one, so this keeps working behind a proxy that rewrites the Host header.
+  // client's X-Forwarded-Host (a web page sets it freely, and a proxy may append values), so a
+  // 421 decided on it would not happen. A reverse proxy passes the original Host on (the
+  // examples and the README require it), so the Host header is enough.
   app.use((req, res, next) => {
     const host = hostNameOf(req.headers.host);
-    if (isPublicHost(req.headers.host, publicUrl) || (host !== undefined && isLoopbackHost(host) && sites.isKnown(req)) || (host !== undefined && sites.isKnownHost(host))) return next();
+    if (isPublicHost(req.headers.host, publicUrl) || (host !== undefined && sites.isKnownHost(host))) return next();
     res.status(421).type("text").send("This server does not answer for this host name.");
   });
   app.use(brandRoutes());
