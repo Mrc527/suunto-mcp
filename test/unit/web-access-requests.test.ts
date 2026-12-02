@@ -11,13 +11,14 @@ import { Browser, setBase } from "../helpers/web-client.js";
 
 let web: WebApp;
 let server: Server;
+let base = "";
 const PASSWORD = "correct horse battery";
 const admin = new Browser();
 
 beforeAll(async () => {
   server = createServer();
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   setBase(base);
   web = await createWebApp({
     publicUrl: new URL(base),
@@ -51,7 +52,10 @@ describe("access requests", () => {
 
     const res = await visitor.signup("asker@example.com", PASSWORD, { note: "Jane from accounting" });
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain("Request sent");
+    const sent = await res.text();
+    expect(sent).toContain("Request sent");
+    // This server has no mail server, so the page says no e-mail will come.
+    expect(sent).toContain("You will not get an email, so check back later or ask the administrator.");
     expect((await visitor.fetch("/account")).status).toBe(303);
 
     // A waiting request answers exactly like a wrong password (the requester chose the password,
@@ -78,6 +82,35 @@ describe("access requests", () => {
     expect(user.disabled).toBe(false);
     expect((await visitor.login("asker@example.com", PASSWORD)).status).toBe(303);
     expect((await visitor.fetch("/account")).status).toBe(200);
+  });
+
+  it("tells a requester about the welcome e-mail when a mail server is set up", async () => {
+    const s = createServer();
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+    const b = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    setBase(b);
+    const w = await createWebApp({
+      publicUrl: new URL(b),
+      host: "127.0.0.1",
+      port: 0,
+      dataDir: ":memory:",
+      operator: { SUUNTO_OAUTH_URL: "http://127.0.0.1:1", SUUNTO_API_URL: "http://127.0.0.1:1" },
+      smtpUrl: "smtp://notices@example.com:password@127.0.0.1:1?requireTLS=false",
+      log: () => {},
+    });
+    s.on("request", w.app);
+    try {
+      // The first user of a new server is approved as administrator; the next one waits.
+      await new Browser().signup("boss@example.com", PASSWORD);
+      const res = await new Browser().signup("late@example.com", PASSWORD);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("Once your request is approved, you get an email with the next steps.");
+    } finally {
+      setBase(base);
+      s.closeAllConnections();
+      await new Promise<void>((r) => s.close(() => r()));
+      await w.close();
+    }
   });
 
   it("answers the same for existing accounts and rejects only requests", async () => {

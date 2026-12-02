@@ -27,7 +27,7 @@ import { avatar, formatDate, html, type SafeHtml } from "./html.js";
 import { t, th, type MessageKey } from "./i18n/index.js";
 import { serviceIcon, type Service } from "./icons.js";
 import { passwordProblem } from "./routes-auth.js";
-import { csrfOk, locals, perUserLimit, requireUser, securityHeaders, setCookie } from "./session.js";
+import { csrfOk, formBody, locals, perUserLimit, requireUser, securityHeaders, setCookie } from "./session.js";
 import type { SuuntoAccountSettings, SuuntoConnectionCheck } from "./store.js";
 
 const UNIT_CHOICES: readonly UnitChoice[] = ["metric", "imperial"];
@@ -155,7 +155,7 @@ export async function testConnection(
 
 export function accountRoutes(ctx: WebContext): Router {
   const r = express.Router();
-  const form = express.urlencoded({ extended: false, limit: "64kb" });
+  const form = formBody();
   r.use("/account", requireUser);
   const sensitive = perUserLimit(20);
   const fetchOpt = ctx.suuntoFetch ? { fetch: ctx.suuntoFetch } : {};

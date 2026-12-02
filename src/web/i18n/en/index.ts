@@ -7,6 +7,7 @@ import connect from "./connect.js";
 import admin from "./admin.js";
 import oauth from "./oauth.js";
 import legal from "./legal.js";
+import hub from "./hub.js";
 
-export const en = { ...common, ...home, ...auth, ...account, ...connect, ...admin, ...oauth, ...legal };
+export const en = { ...common, ...home, ...auth, ...account, ...connect, ...admin, ...oauth, ...legal, ...hub };
 export type MessageKey = keyof typeof en;

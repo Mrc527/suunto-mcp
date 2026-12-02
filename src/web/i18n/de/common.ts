@@ -36,6 +36,7 @@ export default {
   "common.flash.user": "Benutzer aktualisiert.",
   "common.flash.rejected": "Anfrage abgelehnt und gelöscht.",
   "common.flash.deleted": "Gelöscht.",
+  "common.flash.passwordreset": "Passwort aktualisiert. Bitte melde dich an.",
   "common.flash.welcome": "Willkommen! Verbinde unten deinen Suunto-Account und danach deine KI-App.",
   "common.flash.denied": "Der Zugriff wurde verweigert.",
   "common.flash.csrf": "Das Formular ist abgelaufen. Bitte versuche es erneut.",
@@ -49,6 +50,9 @@ export default {
   "common.error.title": "Fehler",
   "common.error.somethingWrong": "Etwas ist schiefgelaufen",
   "common.error.tryAgain": "Bitte versuche es gleich noch einmal.",
+  "common.error.badRequestTitle": "Diese Anfrage konnte nicht gelesen werden",
+  "common.error.tooLarge": "Was du gesendet hast, ist zu groß. Geh zurück, kürze es und versuche es erneut.",
+  "common.error.badRequest": "Dein Browser hat etwas gesendet, das dieser Server nicht lesen kann. Geh zurück, lade die Seite neu und versuche es erneut.",
 
   "common.copy": "Kopieren",
 

@@ -16,6 +16,9 @@ export default {
   "admin.overview.title": "Overview",
   "admin.overview.mcpUrl": "MCP server address",
   "admin.overview.publicUrl": "Public URL",
+  "admin.overview.otherAddresses": "Other addresses",
+  "admin.overview.otherAddressesHint": "The MCP server also answers here (for apps and listings that use these addresses). Pages redirect to the public URL.",
+  "admin.overview.hub": "Hub page",
   "admin.overview.version": "Version",
   "admin.overview.users": "Users",
   "admin.overview.userCount": "{n} ({suunto} with Suunto connected)",
@@ -88,7 +91,7 @@ export default {
 
   // Access requests
   "admin.requests.title": "Access requests",
-  "admin.requests.intro": "People who asked for an account. Once you approve them, they can sign in and get a welcome e-mail with the next steps and the terms of use. Replies to it come to you. Requests are deleted after 30 days without an answer.",
+  "admin.requests.intro": "People who asked for an account. Once you approve them, they can sign in. If this service has a mail server set up (SMTP_URL), they also get a welcome e-mail with the next steps and the terms of use. Requests are deleted after 30 days without an answer.",
   "admin.requests.warning": "<strong>Email addresses and messages are not verified:</strong> anyone can type any address. Before you approve, check with the person in another way that the request is theirs, for example by asking what they wrote in the message. If the wrong person holds an address, reject it and send the real owner an invite code.",
   "admin.requests.col.email": "Email",
   "admin.requests.col.requested": "Requested",
@@ -200,6 +203,14 @@ export default {
   "admin.welcome.terms": "- The terms of use apply: {url}",
   "admin.welcome.questions": "Questions? Just reply to this e-mail.",
 
+  // Password-recovery e-mail to a person (plain text, in the language of their account)
+  "admin.recoveryMail.subject": "Reset your password for {app}",
+  "admin.recoveryMail.hello": "Hello,",
+  "admin.recoveryMail.asked": "You asked to reset the password of your {app} account. Choose a new one at this address:",
+  "admin.recoveryMail.expiry": "The link is valid for one hour. Until you set a new password, nothing changes: your password and your connected apps are not affected.",
+  "admin.recoveryMail.ignore": "If you did not ask for a reset, you can ignore this e-mail: your password has not changed.",
+  "admin.recoveryMail.button": "Choose a new password",
+
   // Invites
   "admin.invites.title": "Invites",
   "admin.invites.note": "Note (who it is for)",
@@ -257,6 +268,9 @@ export default {
   "admin.users.confirmDisable": "Disable this account and disconnect its apps?",
   "admin.users.resetPassword": "Reset password",
   "admin.users.confirmResetPassword": "Generate a new temporary password for this user?",
+  "admin.users.sendResetLink": "Send link",
+  "admin.recovery.sent": "A password reset link went to {email}.",
+  "admin.recovery.notSent": "No password reset link could be sent to {email}: {reason}.",
   "admin.users.makeDemo": "Make demo account",
   "admin.users.confirmMakeDemo": "Turn {email} into a demo account? Their Suunto connection is deleted (this server tells Suunto to end its access), and their connected apps see the sample data from now on.",
   "admin.users.makeNormal": "Make normal account",

@@ -411,7 +411,7 @@ describe("what the privacy policy states matches the code", () => {
 
   it("has no place in the database for IP addresses, workouts or health data", () => {
     const tables = (web.ctx.store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((t) => t.name);
-    expect(tables.sort()).toEqual(["activity", "invites", "oauth_clients", "oauth_codes", "oauth_pending", "oauth_tokens", "sessions", "settings", "suunto_calls", "suunto_oauth_states", "users"]);
+    expect(tables.sort()).toEqual(["activity", "invites", "oauth_clients", "oauth_codes", "oauth_pending", "oauth_tokens", "password_resets", "sessions", "settings", "suunto_calls", "suunto_oauth_states", "users"]);
     for (const table of tables) {
       const columns = (web.ctx.store.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
       for (const column of columns) {

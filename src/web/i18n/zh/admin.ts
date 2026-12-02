@@ -15,6 +15,9 @@ export default {
   "admin.overview.title": "概览",
   "admin.overview.mcpUrl": "MCP 服务器地址",
   "admin.overview.publicUrl": "公共 URL",
+  "admin.overview.otherAddresses": "其他地址",
+  "admin.overview.otherAddressesHint": "MCP 服务器也会在这些地址上响应（供使用这些地址的应用和目录使用）。页面会重定向到公共 URL。",
+  "admin.overview.hub": "汇总页面",
   "admin.overview.version": "版本",
   "admin.overview.users": "用户",
   "admin.overview.userCount": "{n}（{suunto} 位已连接 Suunto）",
@@ -82,7 +85,7 @@ export default {
   "admin.settings.save": "保存设置",
 
   "admin.requests.title": "访问申请",
-  "admin.requests.intro": "申请账户的用户。你批准后，他们即可登录，并会收到一封欢迎电子邮件，其中包含后续步骤和使用条款。他们回复这封邮件时，回复会发给你。30 天内未获处理的申请将被删除。",
+  "admin.requests.intro": "申请账户的用户。你批准后，他们即可登录。如果此服务设置了邮件服务器（SMTP_URL），他们还会收到一封欢迎电子邮件，其中包含后续步骤和使用条款。30 天内未获处理的申请将被删除。",
   "admin.requests.warning": "<strong>电子邮件地址和留言均未经验证：</strong>任何人都可以输入任意地址。批准前，请通过其他方式与对方确认申请确实由本人提交，例如询问对方在留言中写了什么。如果地址被他人冒用，请拒绝申请，并向该地址的真正所有者发送邀请码。",
   "admin.requests.col.email": "电子邮件",
   "admin.requests.col.requested": "申请时间",
@@ -189,6 +192,14 @@ export default {
   "admin.welcome.terms": "- 使用本服务须遵守使用条款：{url}",
   "admin.welcome.questions": "有疑问？直接回复这封电子邮件即可。",
 
+  // 发给某人的密码重置电子邮件（纯文本，使用其账户的语言）
+  "admin.recoveryMail.subject": "重置你的 {app} 密码",
+  "admin.recoveryMail.hello": "你好，",
+  "admin.recoveryMail.asked": "你要求重置你的 {app} 账户密码。请在以下地址设置新密码：",
+  "admin.recoveryMail.expiry": "链接在一小时内有效。在你设置新密码之前，一切不变：你的密码和已连接的应用不受影响。",
+  "admin.recoveryMail.ignore": "如果你没有要求重置密码，可以忽略此电子邮件：你的密码并未改变。",
+  "admin.recoveryMail.button": "设置新密码",
+
   "admin.invites.title": "邀请",
   "admin.invites.note": "备注（邀请对象）",
   "admin.invites.days": "有效期（天）",
@@ -243,6 +254,9 @@ export default {
   "admin.users.confirmDisable": "要停用此账户并断开其所有应用的连接吗？",
   "admin.users.resetPassword": "重设密码",
   "admin.users.confirmResetPassword": "要为此用户生成新的临时密码吗？",
+  "admin.users.sendResetLink": "发送链接",
+  "admin.recovery.sent": "密码重置链接已发送至 {email}。",
+  "admin.recovery.notSent": "无法向 {email} 发送密码重置链接：{reason}。",
   "admin.users.makeDemo": "设为演示账户",
   "admin.users.confirmMakeDemo": "要将 {email} 转为演示账户吗？其 Suunto 连接将被删除（此服务器会通知 Suunto 结束其访问权限），从现在起，其已连接的应用将看到示例数据。",
   "admin.users.makeNormal": "设为普通账户",

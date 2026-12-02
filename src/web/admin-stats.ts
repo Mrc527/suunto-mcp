@@ -112,26 +112,44 @@ function niceMax(n: number): number {
   return 10 * p;
 }
 
-function chart(list: Bucket[], label: (ms: number) => string, long: (ms: number) => string, fmt: (n: number) => string, title: string): SafeHtml {
+/**
+ * The two drawings of the chart: "wide" for larger screens, "narrow" for phones (the page shows one
+ * of them, by the screen's width). The SVG scales to the width of the card, its text with it, so a
+ * phone gets a drawing made for its width instead of a wide one that would need scrolling.
+ */
+const CHART_SIZES = {
+  wide: { W: 720, H: 220, left: 44, right: 8, bottom: 26, labels: 6, font: 12 },
+  narrow: { W: 340, H: 200, left: 34, right: 4, bottom: 24, labels: 3, font: 14 },
+} as const;
+/** Room for an axis number: digits and separators are at most about this wide, in ems. */
+const DIGIT_EM = 0.62;
+
+function chart(
+  list: Bucket[],
+  label: (ms: number) => string,
+  long: (ms: number) => string,
+  fmt: (n: number) => string,
+  title: string,
+  size: keyof typeof CHART_SIZES,
+): SafeHtml {
   // Axis numbers stay short ("100K"), so they fit left of the chart.
   const compact = new Intl.NumberFormat(HTML_LANG[locale()], { notation: "compact", maximumFractionDigits: 1 });
   const tickText = (v: number) => (v >= 10_000 ? compact.format(v) : fmt(v));
-  const W = 720;
-  const H = 220;
-  const left = 44;
-  const right = 8;
+  const { W, H, right, bottom, labels, font } = CHART_SIZES[size];
   const top = 10;
-  const bottom = 26;
+  const max = niceMax(Math.max(0, ...list.map((b) => b.calls)));
+  const ticks = [0, max / 2, max];
+  const tickTexts = ticks.map(tickText);
+  // Wide enough for the longest axis number ("1,000", "100.000" in German), 6 units from the plot.
+  const left = Math.max(CHART_SIZES[size].left, Math.ceil(Math.max(...tickTexts.map((v) => v.length)) * font * DIGIT_EM) + 10);
   const plotW = W - left - right;
   const plotH = H - top - bottom;
-  const max = niceMax(Math.max(0, ...list.map((b) => b.calls)));
   const slot = plotW / Math.max(1, list.length);
   // Thin columns (at most 24 px), with air between them.
   const barW = Math.max(2, Math.min(24, slot - Math.max(2, slot * 0.3)));
   const y = (v: number) => top + plotH - (v / max) * plotH;
-  const ticks = [0, max / 2, max];
   // A few dates under the columns: the first, the last and some between, never crowded.
-  const every = Math.max(1, Math.ceil(list.length / 6));
+  const every = Math.max(1, Math.ceil(list.length / labels));
   const columns = list.map((b, i) => {
     const x = left + i * slot + (slot - barW) / 2;
     const top0 = y(b.calls);
@@ -149,11 +167,11 @@ function chart(list: Bucket[], label: (ms: number) => string, long: (ms: number)
     const anchor = list.length > 1 && i === 0 ? "start" : list.length > 1 && last ? "end" : "middle";
     const lx = anchor === "start" ? x : anchor === "end" ? x + barW : left + i * slot + slot / 2;
     return html`<g class="stats-col"><title>${tip}</title><rect class="stats-hit" x="${(left + i * slot).toFixed(1)}" y="${top}" width="${slot.toFixed(1)}" height="${plotH}"/>${bar}${showLabel
-      ? html`<text class="stats-tick" x="${lx.toFixed(1)}" y="${H - 8}" text-anchor="${anchor}">${label(b.start)}</text>`
+      ? html`<text class="stats-tick" x="${lx.toFixed(1)}" y="${H - 8}" text-anchor="${anchor}" font-size="${font}">${label(b.start)}</text>`
       : ""}</g>`;
   });
-  return html`<svg class="stats-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
-    ${ticks.map((v) => html`<line class="stats-grid" x1="${left}" x2="${W - right}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="stats-tick" x="${left - 8}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${tickText(v)}</text>`)}
+  return html`<svg class="stats-chart stats-${size}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">
+    ${ticks.map((v, i) => html`<line class="stats-grid" x1="${left}" x2="${W - right}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="stats-tick" x="${left - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" font-size="${font}">${tickTexts[i]}</text>`)}
     ${columns}
   </svg>`;
 }
@@ -258,7 +276,7 @@ export function renderStats(ctx: WebContext, req: Request, res: Response): void 
       ${stats.calls
         ? html`<div class="card">
             <h2>${chartTitle}</h2>
-            <div class="stats-chart-wrap">${chart(series.list, series.label, series.long, fmt, chartTitle)}</div>
+            <div class="stats-chart-wrap">${chart(series.list, series.label, series.long, fmt, chartTitle, "wide")}${chart(series.list, series.label, series.long, fmt, chartTitle, "narrow")}</div>
             <details class="stats-table"><summary>${t("admin.stats.chart.table")}</summary>
               <div class="table-wrap"><table>
                 <thead><tr><th>${t(byHour ? "admin.stats.col.hour" : "admin.stats.col.day")}</th><th class="num">${t("admin.stats.col.calls")}</th><th class="num">${t("admin.stats.col.failed")}</th></tr></thead>
@@ -268,11 +286,11 @@ export function renderStats(ctx: WebContext, req: Request, res: Response): void 
           </div>
           <div class="card">
             <h2>${t("admin.stats.tools.title")}</h2>
-            <div class="table-wrap wide"><table>
+            <div class="table-wrap wide stats-stack"><table>
               <thead><tr><th>${t("admin.stats.col.tool")}</th><th class="num">${t("admin.stats.col.calls")}</th><th class="num">${t("admin.stats.col.share")}</th><th class="num">${t("admin.stats.col.failed")}</th><th class="num">${t("admin.stats.col.median")}</th></tr></thead>
               <tbody>${stats.tools.map(
-                (tool) => html`<tr><td><code>${tool.tool}</code></td><td class="num stats-ranked">${rankBar(tool.calls, maxTool)}<span>${fmt(tool.calls)}</span></td>
-                  <td class="num">${pct.format(tool.calls / stats.calls)}</td><td class="num">${fmt(tool.failed)}</td><td class="num">${duration(tool.medianMs)}</td></tr>`,
+                (tool) => html`<tr><td><code>${tool.tool}</code></td><td class="num stats-ranked" data-label="${t("admin.stats.col.calls")}">${rankBar(tool.calls, maxTool)}<span>${fmt(tool.calls)}</span></td>
+                  <td class="num share" data-label="${t("admin.stats.col.share")}">${pct.format(tool.calls / stats.calls)}</td><td class="num${tool.failed ? " failed" : ""}" data-label="${t("admin.stats.col.failed")}">${fmt(tool.failed)}</td><td class="num" data-label="${t("admin.stats.col.median")}">${duration(tool.medianMs)}</td></tr>`,
               )}</tbody>
             </table></div>
           </div>
@@ -280,12 +298,12 @@ export function renderStats(ctx: WebContext, req: Request, res: Response): void 
             ? ""
             : html`<div class="card">
                 <h2>${t("admin.stats.users.title")}</h2>
-                <div class="table-wrap wide"><table>
+                <div class="table-wrap wide stats-stack"><table>
                   <thead><tr><th>${t("admin.stats.col.user")}</th><th class="num">${t("admin.stats.col.calls")}</th><th class="num">${t("admin.stats.col.failed")}</th><th>${t("admin.stats.col.topTool")}</th><th>${t("admin.stats.col.lastCall")}</th></tr></thead>
                   <tbody>${stats.byUser.map((row) => {
                     const u = users.get(row.userId);
                     return html`<tr><td><a href="${link({ user: row.userId })}">${u?.email ?? row.userId}</a>${u?.demo ? html` <span class="badge">${t("admin.users.demo")}</span>` : ""}</td>
-                      <td class="num">${fmt(row.calls)}</td><td class="num">${fmt(row.failed)}</td><td><code>${row.topTool}</code></td><td>${formatDate(row.lastAt)}</td></tr>`;
+                      <td class="num" data-label="${t("admin.stats.col.calls")}">${fmt(row.calls)}</td><td class="num${row.failed ? " failed" : ""}" data-label="${t("admin.stats.col.failed")}">${fmt(row.failed)}</td><td data-label="${t("admin.stats.col.topTool")}"><code>${row.topTool}</code></td><td data-label="${t("admin.stats.col.lastCall")}">${formatDate(row.lastAt)}</td></tr>`;
                   })}</tbody>
                 </table></div>
                 ${inactive > 0 ? html`<p class="hint">${tn("admin.stats.users.inactive", inactive)}</p>` : ""}

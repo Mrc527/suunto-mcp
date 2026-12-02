@@ -90,6 +90,14 @@ describe("sending with a copy", () => {
     });
   });
 
+  it("saves nothing for an e-mail that must not be copied (the password-recovery e-mail)", async () => {
+    await withSmtp(false, async (url) => {
+      const save = vi.fn();
+      await smtpSender(url, save)({ ...MAIL, saveToSent: false });
+      expect(save).not.toHaveBeenCalled();
+    });
+  });
+
   it("saves nothing when the SMTP server refuses the e-mail", async () => {
     await withSmtp(true, async (url) => {
       const save = vi.fn();

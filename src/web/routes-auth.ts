@@ -10,7 +10,7 @@ import { html } from "./html.js";
 import { locale, t, th, tn, type Locale } from "./i18n/index.js";
 import { brandMark, glyph } from "./icons.js";
 import { isEmail } from "./email.js";
-import { csrfOk, locals, preCsrf, safeNext, setCookie } from "./session.js";
+import { csrfOk, formBody, locals, preCsrf, safeNext, setCookie } from "./session.js";
 
 /** Whether a sign-in name looks like an email address (the same check as sign-up). */
 export { isEmail } from "./email.js";
@@ -38,7 +38,7 @@ export function signupAllowedFor(ctx: WebContext): { allowed: boolean; invite: b
 
 export function authRoutes(ctx: WebContext): Router {
   const r = express.Router();
-  const form = express.urlencoded({ extended: false, limit: "64kb" });
+  const form = formBody();
   const limiter = rateLimit({
     windowMs: 15 * 60_000,
     limit: 20,
@@ -85,6 +85,7 @@ export function authRoutes(ctx: WebContext): Router {
           <div class="stack"><button type="submit" class="block">${t("auth.signIn.button")}</button></div>
         </form>
         </div>
+        ${ctx.notices.recoveryAvailable ? html`<p class="muted">${th("auth.signIn.forgot")}</p>` : ""}
         ${allowed
           ? html`<p class="muted">${th(approval ? "auth.signIn.noAccountRequest" : "auth.signIn.noAccountCreate", { url: `/signup?next=${encodeURIComponent(next)}` })}</p>`
           : ""}
@@ -202,7 +203,7 @@ export function authRoutes(ctx: WebContext): Router {
           <p>${t("auth.requestSent.thanks")}</p>
         </div>
         <div class="card">
-          <p>${t("auth.requestSent.noEmail")}</p>
+          <p>${ctx.notices.canSend ? t("auth.requestSent.email") : t("auth.requestSent.noEmail")}</p>
           <p>${t("auth.requestSent.signInLater")}</p>
           <p class="fine">${t("auth.requestSent.expiry")}</p>
           <div class="stack"><a class="button secondary block" href="/login">${t("auth.requestSent.goToSignIn")}</a></div>

@@ -18,6 +18,9 @@ export default {
   "admin.overview.title": "Panoramica",
   "admin.overview.mcpUrl": "Indirizzo del server MCP",
   "admin.overview.publicUrl": "URL pubblico",
+  "admin.overview.otherAddresses": "Altri indirizzi",
+  "admin.overview.otherAddressesHint": "Il server MCP risponde anche a questi indirizzi (per le app e gli elenchi che li usano). Le pagine reindirizzano all'URL pubblico.",
+  "admin.overview.hub": "Pagina hub",
   "admin.overview.version": "Versione",
   "admin.overview.users": "Utenti",
   "admin.overview.userCount": "{n} ({suunto} con Suunto collegato)",
@@ -90,7 +93,7 @@ export default {
 
   // Access requests
   "admin.requests.title": "Richieste di accesso",
-  "admin.requests.intro": "Persone che hanno chiesto un account. Dopo la tua approvazione possono accedere e ricevono un'e-mail di benvenuto con i prossimi passi e le condizioni d'uso. Le risposte a questa e-mail arrivano a te. Le richieste senza risposta vengono eliminate dopo 30 giorni.",
+  "admin.requests.intro": "Persone che hanno chiesto un account. Dopo la tua approvazione possono accedere. Se per questo servizio è configurato un server di posta (SMTP_URL), ricevono anche un'e-mail di benvenuto con i prossimi passi e le condizioni d'uso. Le richieste senza risposta vengono eliminate dopo 30 giorni.",
   "admin.requests.warning": "<strong>Indirizzi e-mail e messaggi non vengono verificati:</strong> chiunque può digitare qualsiasi indirizzo. Prima di approvare, verifica con la persona tramite un altro canale che la richiesta sia davvero sua, ad esempio chiedendole cosa ha scritto nel messaggio. Se la richiesta arriva dalla persona sbagliata, rifiutala e invia un codice di invito al vero titolare dell'indirizzo.",
   "admin.requests.col.email": "E-mail",
   "admin.requests.col.requested": "Richiesta",
@@ -202,6 +205,14 @@ export default {
   "admin.welcome.terms": "- Si applicano le condizioni d'uso: {url}",
   "admin.welcome.questions": "Domande? Rispondi semplicemente a questa e-mail.",
 
+  // E-mail di reimpostazione della password per una persona (in chiaro, nella lingua del suo account)
+  "admin.recoveryMail.subject": "Reimposta la tua password per {app}",
+  "admin.recoveryMail.hello": "Ciao,",
+  "admin.recoveryMail.asked": "Hai chiesto di reimpostare la password del tuo account {app}. Scegline una nuova a questo indirizzo:",
+  "admin.recoveryMail.expiry": "Il link è valido per un'ora. Finché non scegli una nuova password, non cambia nulla: la tua password e le tue app collegate non sono coinvolte.",
+  "admin.recoveryMail.ignore": "Se non hai chiesto una reimpostazione, puoi ignorare questa e-mail: la tua password non è cambiata.",
+  "admin.recoveryMail.button": "Scegli una nuova password",
+
   // Invites
   "admin.invites.title": "Inviti",
   "admin.invites.note": "Nota (per chi è)",
@@ -259,6 +270,9 @@ export default {
   "admin.users.confirmDisable": "Vuoi disattivare questo account e scollegare le sue app?",
   "admin.users.resetPassword": "Reimposta password",
   "admin.users.confirmResetPassword": "Vuoi generare una nuova password temporanea per questo utente?",
+  "admin.users.sendResetLink": "Invia link",
+  "admin.recovery.sent": "Un link per reimpostare la password è andato a {email}.",
+  "admin.recovery.notSent": "Non è stato possibile inviare un link per reimpostare la password a {email}: {reason}.",
   "admin.users.makeDemo": "Rendi account demo",
   "admin.users.confirmMakeDemo": "Vuoi trasformare {email} in un account demo? Il suo collegamento con Suunto verrà eliminato (questo server chiede a Suunto di revocare il suo accesso) e da ora in poi le app collegate vedranno i dati di esempio.",
   "admin.users.makeNormal": "Rendi account normale",

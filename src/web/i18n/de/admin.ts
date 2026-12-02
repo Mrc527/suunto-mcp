@@ -15,6 +15,9 @@ export default {
   "admin.overview.title": "Übersicht",
   "admin.overview.mcpUrl": "MCP-Serveradresse",
   "admin.overview.publicUrl": "Öffentliche URL",
+  "admin.overview.otherAddresses": "Weitere Adressen",
+  "admin.overview.otherAddressesHint": "Der MCP-Server antwortet auch hier (für Apps und Verzeichnisse, die diese Adressen verwenden). Seiten werden zur öffentlichen URL weitergeleitet.",
+  "admin.overview.hub": "Hub-Seite",
   "admin.overview.version": "Version",
   "admin.overview.users": "Benutzer",
   "admin.overview.userCount": "{n} ({suunto} mit Suunto-Verbindung)",
@@ -82,7 +85,7 @@ export default {
   "admin.settings.save": "Einstellungen speichern",
 
   "admin.requests.title": "Zugangsanfragen",
-  "admin.requests.intro": "Personen, die einen Account angefragt haben. Sobald du sie genehmigst, können sie sich anmelden und erhalten eine Willkommens-E-Mail mit den nächsten Schritten und den Nutzungsbedingungen. Antworten darauf gehen an dich. Anfragen ohne Antwort werden nach 30 Tagen gelöscht.",
+  "admin.requests.intro": "Personen, die einen Account angefragt haben. Sobald du sie genehmigst, können sie sich anmelden. Wenn für diesen Dienst ein Mailserver eingerichtet ist (SMTP_URL), erhalten sie außerdem eine Willkommens-E-Mail mit den nächsten Schritten und den Nutzungsbedingungen. Anfragen ohne Antwort werden nach 30 Tagen gelöscht.",
   "admin.requests.warning": "<strong>E-Mail-Adressen und Nachrichten werden nicht überprüft:</strong> Jede Person kann jede beliebige Adresse eingeben. Prüfe vor dem Genehmigen auf anderem Weg, ob die Anfrage wirklich von der Person stammt, zum Beispiel indem du fragst, was sie in die Nachricht geschrieben hat. Hat jemand eine fremde Adresse angegeben, lehne die Anfrage ab und sende der Person, der die Adresse wirklich gehört, einen Einladungscode.",
   "admin.requests.col.email": "E-Mail",
   "admin.requests.col.requested": "Angefragt",
@@ -189,6 +192,14 @@ export default {
   "admin.welcome.terms": "- Es gelten die Nutzungsbedingungen: {url}",
   "admin.welcome.questions": "Fragen? Antworte einfach auf diese E-Mail.",
 
+  // Passwort-Reset-E-Mail an eine Person (im Klartext, in der Sprache ihres Accounts)
+  "admin.recoveryMail.subject": "Setze dein Passwort für {app} zurück",
+  "admin.recoveryMail.hello": "Hallo,",
+  "admin.recoveryMail.asked": "Du hast angefragt, das Passwort deines {app}-Accounts zurückzusetzen. Lege ein neues an dieser Adresse fest:",
+  "admin.recoveryMail.expiry": "Der Link ist eine Stunde gültig. Bis du ein neues Passwort festlegst, ändert sich nichts: Dein Passwort und deine verbundenen Apps sind nicht betroffen.",
+  "admin.recoveryMail.ignore": "Wenn du kein Zurücksetzen angefragt hast, kannst du diese E-Mail ignorieren: Dein Passwort hat sich nicht geändert.",
+  "admin.recoveryMail.button": "Neues Passwort festlegen",
+
   "admin.invites.title": "Einladungen",
   "admin.invites.note": "Notiz (für wen)",
   "admin.invites.days": "Gültigkeit (Tage)",
@@ -243,6 +254,9 @@ export default {
   "admin.users.confirmDisable": "Diesen Account deaktivieren und seine Apps trennen?",
   "admin.users.resetPassword": "Passwort zurücksetzen",
   "admin.users.confirmResetPassword": "Ein neues temporäres Passwort für diesen Benutzer erstellen?",
+  "admin.users.sendResetLink": "Link senden",
+  "admin.recovery.sent": "Ein Link zum Zurücksetzen des Passworts ging an {email}.",
+  "admin.recovery.notSent": "Kein Link zum Zurücksetzen des Passworts konnte an {email} gesendet werden: {reason}.",
   "admin.users.makeDemo": "Zum Demo-Account machen",
   "admin.users.confirmMakeDemo": "{email} in einen Demo-Account umwandeln? Die Suunto-Verbindung wird gelöscht (dieser Server beendet dabei auch den Zugriff bei Suunto), und die verbundenen Apps sehen ab sofort die Beispieldaten.",
   "admin.users.makeNormal": "Zum normalen Account machen",

@@ -2,7 +2,7 @@
  * Administration: server settings, users, invites and OAuth clients.
  */
 
-import express, { type Request, type Response, type Router } from "express";
+import express, { type NextFunction, type Request, type Response, type Router } from "express";
 import { customEndpoints } from "../suunto/endpoints.js";
 import type { CallLimits } from "../suunto/limiter.js";
 import { isValidTimeZone } from "../util/dates.js";
@@ -14,7 +14,8 @@ import { locale, t, th, tn, type MessageKey } from "./i18n/index.js";
 import { renderStats } from "./admin-stats.js";
 import type { NoticeProblem } from "./request-notices.js";
 import { isEmail } from "./routes-auth.js";
-import { csrfOk, locals, perUserLimit, requireAdmin } from "./session.js";
+import { RESET_TTL_MS } from "./routes-recovery.js";
+import { csrfOk, formBody, locals, perUserLimit, requireAdmin } from "./session.js";
 import type { RegistrationMode, ServerSettings } from "./store.js";
 
 function list(value: string): string[] {
@@ -101,7 +102,7 @@ export function noticeProblemText(problem: NoticeProblem): string {
 
 export function adminRoutes(ctx: WebContext): Router {
   const r = express.Router();
-  const form = express.urlencoded({ extended: false, limit: "64kb" });
+  const form = formBody();
   r.use("/admin", requireAdmin);
 
   const render = (
@@ -143,6 +144,10 @@ export function adminRoutes(ctx: WebContext): Router {
         <dl class="kv">
           <div><dt>${t("admin.overview.mcpUrl")}</dt><dd><code>${ctx.mcpUrl.href}</code></dd></div>
           <div><dt>${t("admin.overview.publicUrl")}</dt><dd>${ctx.publicUrl.href}</dd></div>
+          ${ctx.sites.aliases.length
+            ? html`<div><dt>${t("admin.overview.otherAddresses")}</dt><dd>${ctx.sites.aliases.map((s) => html`<code>${s.mcpUrl.href}</code><br>`)}<span class="hint">${t("admin.overview.otherAddressesHint")}</span></dd></div>`
+            : ""}
+          ${ctx.sites.hub ? html`<div><dt>${t("admin.overview.hub")}</dt><dd><a href="${ctx.sites.hub.href}">${ctx.sites.hub.href}</a></dd></div>` : ""}
           <div><dt>${t("admin.overview.version")}</dt><dd>${ctx.version}</dd></div>
           <div><dt>${t("admin.overview.users")}</dt><dd>${t("admin.overview.userCount", { n: users.length, suunto: users.filter(suuntoWorks).length })}</dd></div>
           <div><dt>${t("admin.overview.requests")}</dt><dd>${requests.length ? html`<a href="#requests">${tn("admin.overview.requestsWaiting", requests.length)}</a>` : t("admin.overview.noRequests")}</dd></div>
@@ -324,6 +329,7 @@ export function adminRoutes(ctx: WebContext): Router {
                       ? action("demo-off", t("admin.users.makeNormal"), t("admin.users.confirmMakeNormal", { email: u.email }))
                       : action("demo-on", t("admin.users.makeDemo"), t("admin.users.confirmMakeDemo", { email: u.email }))}
                   ${u.disabled ? action("enable", t("admin.users.enable")) : action("disable", t("admin.users.disable"), t("admin.users.confirmDisable"))}
+                  ${u.demo ? "" : action("recovery", t("admin.users.sendResetLink"))}
                   ${action("reset", t("admin.users.resetPassword"), t("admin.users.confirmResetPassword"))}
                   ${action("delete", t("admin.users.delete"), t("admin.users.confirmDelete", { email: u.email }), true)}</div>`}</td>
             </tr>`;
@@ -403,7 +409,13 @@ export function adminRoutes(ctx: WebContext): Router {
     res.redirect(303, "/admin?m=deleted");
   });
 
-  r.post("/admin/users/action", form, async (req, res) => {
+  // The recovery action sends a real e-mail: a few per quarter of an hour, like the test e-mail.
+  // The form runs first, so the action is known; the other actions are not limited.
+  const recoveryLimiter = perUserLimit(5);
+  const recoveryOnly = (req: Request, res: Response, next: NextFunction) =>
+    req.body.action === "recovery" ? recoveryLimiter(req, res, next) : next();
+
+  r.post("/admin/users/action", form, recoveryOnly, async (req, res) => {
     if (!csrfOk(req, res, ctx.cookies)) return void res.redirect(303, "/admin?m=csrf");
     const s = locals(res).session!;
     const id = str(req.body.id, 100);
@@ -411,6 +423,21 @@ export function adminRoutes(ctx: WebContext): Router {
     if (!user || id === s.user.id) return void res.redirect(303, "/admin");
     const lastAdmin = user.isAdmin && ctx.store.countAdmins() <= 1;
     switch (req.body.action) {
+      case "recovery": {
+        // A demo account has no mailbox of its own (its address is shared sample data).
+        if (user.demo) return void res.redirect(303, "/admin");
+        const token = ctx.store.createPasswordReset(user.id, RESET_TTL_MS);
+        const resetUrl = `${new URL("reset-password", ctx.publicUrl).href}?token=${token}`;
+        const sent = await ctx.notices.recovery(user, resetUrl);
+        ctx.log(`Administrator sent a password-reset link to a user${sent.ok ? "" : ` (the e-mail failed: ${sent.problem})`}`);
+        return render(
+          req,
+          res,
+          sent.ok
+            ? { flash: { kind: "ok", text: t("admin.recovery.sent", { email: user.email }) } }
+            : { flash: { kind: "error", text: t("admin.recovery.notSent", { email: user.email, reason: noticeProblemText(sent.problem) }) } },
+        );
+      }
       case "promote":
         // A demo account (shared with app reviewers) never becomes an administrator.
         if (user.demo) return void res.redirect(303, "/admin");

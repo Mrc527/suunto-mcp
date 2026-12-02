@@ -32,6 +32,7 @@ export default {
   "legal.privacy.data.apps": "<strong>已连接的 AI 应用。</strong>当你连接一个 AI 应用时，我们会存储该应用的注册信息（它为自己提供的名称和网址），以及允许它代表你的账户执行操作的令牌。令牌仅以哈希值的形式存储。我们还会存储每个连接的建立时间和上次使用时间，以便你查看并撤销它。",
   "legal.privacy.data.activity": "<strong>活动日志。</strong>对于 AI 应用执行的每项操作（一次工具调用，例如 <code>suunto_list_workouts</code>），我们会记录时间、应用、工具、耗时以及是否成功。我们不会记录读取或写入的内容：不记录运动记录、心率、睡眠、位置、路线或兴趣点。你可以在“已连接的应用”页面查看最新的记录，我们则使用该日志来查找错误和滥用行为。管理员还可以看到根据该日志得出的统计数据，既有每个账户的，也有总体的：执行了多少项操作、使用了哪些工具和应用，以及有多少项失败。我们还会统计为你的账户发送给 Suunto 的请求，只记录每次请求的时间，用于执行每个用户的调用限制。这些统计会在 8 天后删除。",
   "legal.privacy.data.sessions": "<strong>浏览器会话。</strong>当你登录时，你的浏览器会在 Cookie 中获得一个随机会话代码。我们只存储它的哈希值，以及它的创建时间和过期时间。",
+  "legal.privacy.data.resets": "<strong>密码重置链接。</strong>当你要求重置密码时，我们会为电子邮件中的链接生成一个随机代码。我们只存储它的哈希值，有效期为一小时，并在其过期一天后删除。我们需要它来确保链接可用，且只能使用一次。",
   "legal.privacy.data.ip": "<strong>IP 地址。</strong>与所有网站一样，服务器可以看到每个请求的 IP 地址。{app} 仅将其保存在内存中，最多保存一天，用于限制重复尝试，例如过多的登录尝试。它不会将 IP 地址保存到数据库或日志中。",
   "legal.privacy.data.ipMcp": "<strong>IP 地址。</strong>与所有网站一样，服务器可以看到每个请求的 IP 地址。{app} 仅将其保存在内存中，最多保存一天，用于限制重复尝试，例如过多的登录尝试。它不会将 IP 地址保存到数据库或日志中。对于来自 AI 应用的请求，服务器还会将该地址发送给 Matomo（见<a href=\"#analytics\">网站分析</a>）。",
   "legal.privacy.data.log": "<strong>服务器日志。</strong>服务器会为登录失败、新建账户或出错等事件写入简短的技术日志。日志不包含密码、令牌、IP 地址，也不包含你的 Suunto 数据的内容。但当某项操作失败时，错误信息可能包含一些简短的详细信息，例如被 Suunto 拒绝的某个值。",
@@ -56,6 +57,7 @@ export default {
   "legal.privacy.retention.suunto": "<strong>Suunto 连接：</strong>直到你在 Suunto 账户页面将其移除，或删除你的账户。之后令牌会从此服务器上删除，并且 {app} 会请求 Suunto 结束该连接。连接时使用的一次性代码会在使用后删除，过期的代码会定期删除。",
   "legal.privacy.retention.request": "<strong>访问申请：</strong>如被拒绝则立即删除；如无人处理，则在 30 天后删除。写给管理员的留言会在申请获批时删除。有关某个申请的通知电子邮件会保留在管理员的邮箱中，直到管理员将其删除。",
   "legal.privacy.retention.sessions": "<strong>浏览器会话：</strong>直到你退出登录，最长 {lifetime}。",
+  "legal.privacy.retention.resets": "<strong>密码重置链接：</strong>一小时，所存储的代码将在链接过期一天后删除。",
   "legal.privacy.retention.tokens": "<strong>应用连接：</strong>访问令牌的有效期为 {access}。连接会在你撤销它时结束，或在连续 {refresh}未使用后结束。每个令牌会在过期一天后被删除。",
   "legal.privacy.retention.clients": "<strong>应用注册信息</strong>（不与你的账户关联）：如果没有人批准该应用，则在一天后删除；否则，在不再有任何连接使用它时删除，但最早在其首次获批 90 天后删除。",
   "legal.privacy.retention.activity": "<strong>活动日志：</strong>90 天。<strong>Suunto 请求计数：</strong>8 天。",
@@ -75,10 +77,10 @@ export default {
   "legal.privacy.recipients.analytics": "我们不使用任何广告服务。为统计访问量，我们使用网站分析工具 Matomo（见<a href=\"#analytics\">网站分析</a>）。除 Matomo 外，这些页面不会从其他网站载入任何内容。",
 
   "legal.privacy.transfers.title": "在其他国家或地区处理的数据",
-  "legal.privacy.transfers.text": "{app} 存储的数据保存在其服务器和备份中，位于托管服务提供商处。Suunto 和你连接的 AI 应用可能会在其他国家或地区处理你的数据，包括美国。这是因为你选择了使用它们的服务。如果你申请访问，你的电子邮件地址和留言可能会通过电子邮件发送给管理员，申请获批后你还可能收到一封欢迎电子邮件，因此邮件服务器的提供商也可能会处理这些信息。它们的隐私政策说明了它们在何处处理数据以及如何保护数据。",
+  "legal.privacy.transfers.text": "{app} 存储的数据保存在其服务器和备份中，位于托管服务提供商处。Suunto 和你连接的 AI 应用可能会在其他国家或地区处理你的数据，包括美国。这是因为你选择了使用它们的服务。如果你申请访问，你的电子邮件地址和留言可能会通过电子邮件发送给管理员，申请获批后你还可能收到一封欢迎电子邮件。如果你忘记了密码，或者管理员为你发送了重置链接，你可能会收到一封重置密码的电子邮件。在这些情况下，邮件服务器的提供商也可能会处理这些电子邮件。它们的隐私政策说明了它们在何处处理数据以及如何保护数据。",
 
   "legal.privacy.security.title": "我们如何保护你的数据",
-  "legal.privacy.security.encryption": "你的 Suunto 连接及其令牌使用 AES-256-GCM 加密。{app} 的密码使用 scrypt 进行哈希处理，会话代码、令牌和邀请码仅以哈希值的形式存储。",
+  "legal.privacy.security.encryption": "你的 Suunto 连接及其令牌使用 AES-256-GCM 加密。{app} 的密码使用 scrypt 进行哈希处理，会话代码、重置代码、令牌和邀请码仅以哈希值的形式存储。",
   "legal.privacy.security.transport": "与 {app} 的连接使用 HTTPS，与 Suunto 的连接也使用 HTTPS。",
   "legal.privacy.security.web": "表单受到保护，可防范伪造请求；页面在严格的内容安全策略下运行；重复尝试会受到限制。",
   "legal.privacy.security.server": "本服务在一个受严格限制、没有额外权限的容器中运行，除数据文件夹外，其文件系统均为只读。",

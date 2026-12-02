@@ -2,7 +2,7 @@
 
 **MCP for Suunto** is an [MCP](https://modelcontextprotocol.io) server that lets **any AI app** (Claude, ChatGPT, Codex, VS Code, Cursor and others) read your **Suunto** data: workouts, daily steps and energy, 24/7 heart rate, sleep, recovery, routes and points of interest. It can also add routes and points of interest to your Suunto App, and from there they can sync to your watch. Ask in your own words: "How far did I run this month?", "How did I sleep this week?", "Compare my last two trail runs", "Add this GPX route to my Suunto App".
 
-You can use the hosted service at [suunto.mcp.visin.ch](https://suunto.mcp.visin.ch) (MCP address `https://suunto.mcp.visin.ch/mcp`) or run your own copy. The command, the npm package and the Docker image are called `suunto-mcp`.
+You can use the hosted service at [suunto.mcp.visin.ch](https://suunto.mcp.visin.ch) (MCP address `https://suunto.mcp.visin.ch/mcp`) or run your own copy. All MCP servers by the same author are listed at [mcp.visin.ch](https://mcp.visin.ch). The command, the npm package and the Docker image are called `suunto-mcp`.
 
 > **Independent project.** MCP for Suunto is an independent open-source project by Marco Visin. It uses the official Suunto Cloud API, but it is not made by, affiliated with, or endorsed by Suunto. Suunto is a registered trademark of Suunto Oy. The logo is our own artwork, not Suunto's.
 >
@@ -226,7 +226,7 @@ Set both `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the service is online as soon as th
       name: your-proxy-network
   ```
 
-  **Traefik** with the Docker provider also needs labels. Use the entrypoint and certificate resolver names of your Traefik (`docker inspect` another routed container, such as MCP for PADI, to see them):
+  **Traefik** with the Docker provider also needs labels. Use the entrypoint and certificate resolver names of your Traefik (`docker inspect` another routed container, such as MCP for PADI, to see them). One router per host name, so each name gets its own certificate (with all names in one router, Traefik asks for one certificate, and one name without DNS blocks them all). Keep only the routers for the names you use:
 
   ```yaml
   services:
@@ -235,10 +235,22 @@ Set both `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the service is online as soon as th
       labels:
         - traefik.enable=true
         - traefik.docker.network=your-proxy-network
+        - traefik.http.services.suunto-mcp.loadbalancer.server.port=3000
+        # The main address (DOMAIN)
         - traefik.http.routers.suunto-mcp.rule=Host(`suunto.mcp.visin.ch`)
         - traefik.http.routers.suunto-mcp.entrypoints=websecure
         - traefik.http.routers.suunto-mcp.tls.certresolver=myresolver
-        - traefik.http.services.suunto-mcp.loadbalancer.server.port=3000
+        - traefik.http.routers.suunto-mcp.service=suunto-mcp
+        # An older address (ALIAS_DOMAINS)
+        - traefik.http.routers.suunto-mcp-old.rule=Host(`old-suunto-mcp.example.com`)
+        - traefik.http.routers.suunto-mcp-old.entrypoints=websecure
+        - traefik.http.routers.suunto-mcp-old.tls.certresolver=myresolver
+        - traefik.http.routers.suunto-mcp-old.service=suunto-mcp
+        # The hub page (HUB_DOMAIN)
+        - traefik.http.routers.suunto-mcp-hub.rule=Host(`mcp.example.com`)
+        - traefik.http.routers.suunto-mcp-hub.entrypoints=websecure
+        - traefik.http.routers.suunto-mcp-hub.tls.certresolver=myresolver
+        - traefik.http.routers.suunto-mcp-hub.service=suunto-mcp
   networks:
     proxy:
       external: true
@@ -259,12 +271,24 @@ Set both `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the service is online as soon as th
   Then point the proxy at `127.0.0.1:HOST_PORT`: for nginx see [deploy/nginx.conf.example](deploy/nginx.conf.example); for Caddy:
 
   ```
-  suunto.mcp.visin.ch {
+  # Other addresses (ALIAS_DOMAINS) and the hub (HUB_DOMAIN) go here too, and in the certificate:
+  suunto.mcp.visin.ch, old-suunto-mcp.example.com, mcp.example.com {
       reverse_proxy 127.0.0.1:3002
   }
   ```
 
-- **No proxy on the server**: add `COMPOSE_PROFILES=caddy` to `.env`. The bundled Caddy then answers on ports 80 and 443 and gets a Let's Encrypt certificate by itself. Only one service on a machine can do this: if MCP for PADI or MCP for iCloud uses its bundled Caddy already, use a shared proxy instead.
+- **No proxy on the server**: add `COMPOSE_PROFILES=caddy` to `.env`. The bundled Caddy then answers on ports 80 and 443 and gets a Let's Encrypt certificate by itself (for `DOMAIN` only: other addresses and the hub need a proxy of your own). Only one service on a machine can do this: if MCP for PADI or MCP for iCloud uses its bundled Caddy already, use a shared proxy instead.
+
+**More than one address.** The Caddy and Traefik examples above route three host names to the service: the main one (`DOMAIN`), an older address that apps and directory listings still use (`ALIAS_DOMAINS` in `.env`), and the hub page that lists the operator's MCP servers (`HUB_DOMAIN`). The hub shows this service first, then the operator's other MCP servers, which run elsewhere; they are listed in [src/web/hub-servers.ts](src/web/hub-servers.ts) (today [MCP for PADI](https://github.com/Mrc527/PADI-MCP) at `padi.mcp.visin.ch`, [MCP for iCloud](https://github.com/Mrc527/icloud-mcp) at `icloud.mcp.visin.ch` and [MCP for Telegram](https://github.com/Mrc527/telegram-mcp) at `telegram.mcp.visin.ch`). Each one needs a DNS record for the server and a certificate; with nginx, add the names to `server_name` and to the certificate (or one `server` block per name). The proxy must pass the original `Host` header on (Caddy, Traefik and the nginx example do): the service tells the addresses apart by it, or by `X-Forwarded-Host` when `TRUST_PROXY` is set. List only the host names you use.
+
+**Moving to a new address** without breaking connected apps (the order matters):
+
+1. Deploy a version that knows `ALIAS_DOMAINS` (0.4.0 or later) with `.env` unchanged. Nothing changes yet.
+2. Add DNS records for the new names (the new main address, and the hub if you want one).
+3. Route the new names to the service in the proxy, and check that each one answers with a valid certificate: `curl https://NEW-NAME/healthz`. Until `.env` changes, they show the same service as the old address.
+4. In one edit of `.env`, set `DOMAIN` to the new address and add the previous `DOMAIN` to `ALIAS_DOMAINS` (keep the older ones there too), and set `HUB_DOMAIN` if you use it. Then run `docker compose up -d` in that folder. Never change `DOMAIN` without adding the previous one to `ALIAS_DOMAINS`: apps connected through it would lose their connection.
+5. Check that the old address still answers for itself: `curl https://OLD-NAME/.well-known/oauth-authorization-server` must show `"issuer":"https://OLD-NAME"`. Requests for host names that are not configured are refused (HTTP 421), and the server log says so for each one.
+6. Only then publish the new address to the MCP Registry (see below), and ask directories that list the old address to change it if you want.
 
 **5. Add the secrets in GitHub.**
 
@@ -324,7 +348,7 @@ In pull mode the GitHub secrets and variables that SSH deploys write to `.env` (
 
 Run the server commands as the deploy user, in its folder: `sudo -iu deploy`, then `cd suunto-mcp`. Do not run `deploy.sh` as root; it stops with a message if you try.
 
-- **Roll back**: *Actions > CI/CD > Run workflow*, choose `main` and `rollback`. Or on the server: `./deploy.sh rollback`. This goes back one version; a second rollback does nothing. To deploy an older version, open its run in the Actions list and re-run its *Deploy* job (GitHub allows this for 30 days), or revert the change on `main` and push. In pull mode only the server can roll back: `./pull-deploy.sh rollback`. The timer only deploys an image that never ran on the server, so a rollback, or `./deploy.sh deploy` of an older image by hand, stays until a newer image is published. Re-running an old *Deploy* job does not deploy anything in pull mode; revert on `main` instead.
+- **Roll back**: *Actions > CI/CD > Run workflow*, choose `main` and `rollback`. Or on the server: `./deploy.sh rollback`. This goes back one version; a second rollback does nothing. Versions before 0.4.0 ignore `ALIAS_DOMAINS` and `HUB_DOMAIN`: before going back that far after moving to a new address, set `DOMAIN` back to the old address in `.env`, otherwise apps connected through the old address lose their connection. To deploy an older version, open its run in the Actions list and re-run its *Deploy* job (GitHub allows this for 30 days), or revert the change on `main` and push. In pull mode only the server can roll back: `./pull-deploy.sh rollback`. The timer only deploys an image that never ran on the server, so a rollback, or `./deploy.sh deploy` of an older image by hand, stays until a newer image is published. Re-running an old *Deploy* job does not deploy anything in pull mode; revert on `main` instead.
 - **See what runs**: `./deploy.sh status` shows the running image, the previous one and the last deploys. `docker compose logs -f` follows the logs. The full output of each deploy is in `.deploy/deploy.log`, and in pull mode also in `journalctl -u suunto-mcp-pull-deploy.service`.
 - **Change settings**: edit `.env`, then run `docker compose up -d` (or deploy again). If the Suunto keys are GitHub secrets, change them there and deploy again: a deploy writes them over the values in `.env`.
 - **Back up**: deploys keep database copies inside the Docker volume, on the same disk. To keep a copy somewhere else, run `./deploy.sh backup`, then copy the backups and the encryption key out of the volume and off the server, for example:
@@ -379,7 +403,7 @@ Users can see and revoke connected apps, and a log of recent tool calls, under *
 - **Overview** with the MCP address, user counts (also how many users have connected Suunto), and a **Check public setup** button that fetches the discovery documents from the public URL the way Claude does.
 - **Suunto API**: whether the three Suunto app keys are set (the values are never shown), the redirect URI to register in the Suunto API Zone, the Suunto servers the requests go to, and the [call limits](#call-limits) in use (`SUUNTO_CALLS_PER_MINUTE`, `SUUNTO_CALLS_PER_USER_PER_DAY`). Without the keys, a warning says that real accounts cannot connect Suunto yet.
 - **Settings**: who can create an account (request access with approval, which is the default; invite only; anyone; nobody), allowed sign-up email domains, read-only for everyone, which AI apps may connect (for example only `claude.ai claude.com`), dynamic client registration and client metadata documents, token and session lifetimes, default time zone (for users who did not choose their own on the account page).
-- **Access requests**: approve or reject people who asked for an account, one by one or all at once. The menu shows how many are waiting. If the operator set `SMTP_URL`, each administrator also gets an e-mail about new requests at their sign-in address. Requests that come close together arrive in one e-mail (the first about a minute after a request, then at most one every 10 minutes). Without `SMTP_URL`, no e-mail is sent and the admin page still lists the requests. With `SENT_IMAP_URL`, a copy of each of these e-mails, the welcome e-mail included, is also saved in the sender's Sent mailbox. Email addresses are not verified, so anyone can type any address: before you approve, check with the person in another way that the request is theirs. When you approve a request, the person gets a welcome e-mail through the same SMTP server, from `NOTIFY_FROM`, in the language they requested access in: how to sign in, connect Suunto on the account page and add the MCP address to their AI app, that the service is free while it is experimental, that it is used at their own risk (as in the terms of use), and a link to the terms. It has a plain-text and an HTML version, and the replies come to you (Reply-To is your sign-in address). It contains nothing the person typed. If it cannot be sent (no `SMTP_URL`, or the SMTP server refused it or did not answer within a minute), the request is approved anyway and the page says why: then let the person know yourself. Unanswered requests are deleted after 30 days, at most 100 can wait at the same time, and one IP address can send 5 requests a day.
+- **Access requests**: approve or reject people who asked for an account, one by one or all at once. The menu shows how many are waiting. If the operator set `SMTP_URL`, each administrator also gets an e-mail about new requests at their sign-in address. Requests that come close together arrive in one e-mail (the first about a minute after a request, then at most one every 10 minutes). Without `SMTP_URL`, no e-mail is sent and the admin page still lists the requests. With `SENT_IMAP_URL`, a copy of each of these e-mails, the welcome e-mail included, is also saved in the sender's Sent mailbox. Email addresses are not verified, so anyone can type any address: before you approve, check with the person in another way that the request is theirs. When you approve a request, the person gets a welcome e-mail through the same SMTP server, from `NOTIFY_FROM`, in the language they requested access in: how to sign in, connect Suunto on the account page and add the MCP address to their AI app, that the service is free while it is experimental, that it is used at their own risk (as in the terms of use), and a link to the terms. It has a plain-text and an HTML version, and the replies come to you (Reply-To is your sign-in address). It contains nothing the person typed. If it cannot be sent (no `SMTP_URL`, or the SMTP server refused it or did not answer within 20 seconds), the request is approved anyway and the page says why: then let the person know yourself. The welcome e-mail and the test e-mail on the *Access requests* panel wait at most 20 seconds, so a mail server that accepts the connection and then never answers cannot hold a page open for a minute; the e-mail may still go out afterwards. Unanswered requests are deleted after 30 days, at most 100 can wait at the same time, and one IP address can send 5 requests a day.
 - **Invites**: create single-use invite codes with an expiry. In approval mode a valid code skips the approval.
 - **Usage statistics** (*Usage statistics* link on the admin page, `/admin/stats`): for the last 24 hours, 7, 30 or 90 days, from the activity log: calls, active users, failed calls and the typical time; calls per day (per hour for 24 hours) in the server's default time zone; the tools, most used first; the users, with how many accounts made no calls; and the AI apps (an app counts as Claude, ChatGPT, ... only when every address it returns to is that app's; others show the name they gave themselves). Click a user to see only their calls. The log holds only which tool was called, when, by which app, how long it took and whether it worked, never what was read or written; the privacy policy says that the administrator sees these statistics.
 - **Demo account for app reviewers**: create a [demo account](#demo-account) with sample data (the password is shown once), see the demo accounts and reset their data.
@@ -405,11 +429,13 @@ Environment variables for `--web`:
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PUBLIC_URL` | `http://localhost:PORT` | The public HTTPS address of the server, e.g. `https://suunto-mcp.example.com`. The MCP endpoint is `PUBLIC_URL/mcp`. The server answers only requests for this host name (the `Host` header); when it is a loopback address (`localhost`, `127.0.0.1`, `[::1]`), any loopback name works. Other names get HTTP 421. `/healthz` answers for any name. |
+| `PUBLIC_URL` | `http://localhost:PORT` | The public HTTPS address of the server, e.g. `https://suunto-mcp.example.com`. The MCP endpoint is `PUBLIC_URL/mcp`. This is the main address: every page lives here and it is the address shown everywhere. The server answers requests for this host name (the `Host` header), the ones in `ALIAS_DOMAINS` and the one in `HUB_DOMAIN`; when the main one is a loopback address (`localhost`, `127.0.0.1`, `[::1]`), any loopback name works. Other names get HTTP 421. `/healthz` answers for any name. |
+| `ALIAS_DOMAINS` | | Other host names for the same service, separated by commas, e.g. an older address (`old-suunto-mcp.example.com`). The MCP endpoint and sign-in for AI apps work there on that address's own terms (its own discovery documents and issuer, tokens bound to its MCP URL), so apps and directory listings that use it keep working. Pages redirect to `PUBLIC_URL`. In the Docker setup, set it in `.env`. |
+| `HUB_DOMAIN` | | Host name of a hub page that lists the operator's MCP servers (e.g. `mcp.visin.ch`). It has no sign-in and sets no cookie except the language. In the Docker setup, set it in `.env`. |
 | `PORT` / `HOST` | `3000` / `127.0.0.1` | Where the server listens (`--port`, `--host`). The Docker image listens on `0.0.0.0`. |
 | `DATA_DIR` | `./data` | Folder for the SQLite database (`suunto-mcp.db`) and the generated encryption key. |
 | `MASTER_KEY` | generated | 32-byte key (64 hex or 44 base64 characters) that encrypts the stored Suunto tokens. If unset, one is created in `DATA_DIR/master.key`. `MASTER_KEY_FILE` reads it from a file. Losing it means every user has to connect Suunto again on the account page. |
-| `TRUST_PROXY` | (off) | Set to `1` behind one reverse proxy so client IPs (rate limits) are read from `X-Forwarded-For`. |
+| `TRUST_PROXY` | (off) | Set to `1` behind one reverse proxy so client IPs (rate limits) are read from `X-Forwarded-For`, and the requested host name (for `ALIAS_DOMAINS` and `HUB_DOMAIN`) from `X-Forwarded-Host` when the proxy sends it (otherwise from `Host`). |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | | Create this administrator account on first start (`ADMIN_PASSWORD_FILE` also works). |
 | `SUUNTO_CLIENT_ID` | (none) | The client id of your app in the Suunto API Zone. See [Suunto API Zone setup](#suunto-api-zone-setup). |
 | `SUUNTO_CLIENT_SECRET` | (none) | The client secret of that app. `SUUNTO_CLIENT_SECRET_FILE` reads it from a file. |
@@ -439,8 +465,9 @@ The server is its own OAuth 2.1 authorization server, built to the MCP authoriza
 - Discovery: unauthenticated MCP requests get `401` with `WWW-Authenticate: Bearer ... resource_metadata="..."`; protected resource metadata is served at `/.well-known/oauth-protected-resource` (and `/mcp`), authorization server metadata at `/.well-known/oauth-authorization-server`.
 - Clients identify themselves with a **Client ID Metadata Document** (Claude's published identity) or **dynamic client registration**. Documents are fetched with SSRF protection, and built-in copies of Claude's and ChatGPT's documents are used if claude.ai or chatgpt.com cannot be reached.
 - Authorization code flow with **PKCE (S256)**, a consent page that judges an app by where it returns to, never by the name it gives itself (well-known AI apps such as Claude and ChatGPT are shown as recognized by their exact redirect address; answers to localhost, an app's own scheme or VS Code stay on the user's device; any other address gets a warning, and Allow only works after the user ticks a box to confirm they trust it), single-use codes, tokens bound to the MCP URL (RFC 8707), **rotating refresh tokens** with reuse detection, revocation. The consent page says what the app can do: read workouts, daily activity, heart rate, sleep, recovery, routes and points of interest, and, unless the account is read-only, add routes and points of interest to the Suunto App.
-- Tokens, sessions and invite codes are stored only as SHA-256 hashes; Suunto tokens are encrypted with AES-256-GCM.
+- Tokens, sessions, invite codes and password-reset codes are stored only as SHA-256 hashes; Suunto tokens are encrypted with AES-256-GCM.
 - Rate limits are applied per OAuth client and per user (Claude's requests for all users come from the same few IP ranges).
+- Forgot password: the person asks for a link by e-mail. The link works only once, for one hour, and using it signs the account out everywhere and revokes its connected apps. The answer to the request never says whether the address has an account, and when the server has no e-mail channel the link is hidden.
 
 This is separate from the sign-in to Suunto, described next: the AI app gets a token for this server only, never a Suunto token.
 

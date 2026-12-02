@@ -22,6 +22,17 @@
  * contains no text the person typed, and it is sent only to an ordinary address (isEmail), so
  * nothing they typed can reach a header. When it cannot be sent, the request is approved anyway
  * and the admin page says why.
+ *
+ * The password-recovery e-mail goes the same way (the operator's SMTP server, from the same
+ * sender) to the person, in the language of their account: the reset link, its expiry, and that
+ * ignoring it is safe. It has an HTML version (recovery-mail.ts) and contains no text the person
+ * typed.
+ *
+ * The test e-mail and the welcome e-mail are sent while a page waits. The mail server can accept
+ * the connection and then never answer, so the page waits for the delivery until a deadline at
+ * most, then says it did not answer; the e-mail may still go out afterwards. The copy in the
+ * Sent mailbox (SENT_IMAP_URL) saves in the background: the page never waits for it, and its
+ * result never changes what the page says.
  */
 
 import nodemailer from "nodemailer";
@@ -29,6 +40,7 @@ import MailComposer from "nodemailer/lib/mail-composer";
 import { isEmail } from "./email.js";
 import { DEFAULT_LOCALE, HTML_LANG, isLocale, t, tn, type Locale } from "./i18n/index.js";
 import { CONTACT_EMAIL } from "./operator.js";
+import { recoveryMail } from "./recovery-mail.js";
 import type { Store, User } from "./store.js";
 import { welcomeMail } from "./welcome-mail.js";
 
@@ -47,10 +59,16 @@ export interface NoticeMail {
   /** An HTML version of the text (the welcome e-mail), and the images it shows (cid:). */
   html?: string;
   inline?: { cid: string; filename: string; contentType: string; content: Buffer }[];
+  /** When false, no copy in the sender's Sent folder (the password-recovery e-mail holds a live link). */
+  saveToSent?: boolean;
 }
 
-/** Sends one e-mail (tests pass their own). */
-export type NoticeSender = (mail: NoticeMail) => Promise<void>;
+/**
+ * Sends one e-mail (tests pass their own). A sender that does more after the delivery (a copy
+ * in the Sent mailbox) calls `delivered` once the e-mail went out, so a page can stop waiting
+ * then, without waiting for the rest.
+ */
+export type NoticeSender = (mail: NoticeMail, progress?: { delivered?: () => void }) => Promise<void>;
 
 export interface NoticeResult {
   at: number;
@@ -88,6 +106,11 @@ export interface RequestNoticesOptions extends NoticeTiming {
    * usually may not send as that address (it refuses the e-mail, or the e-mail bounces).
    */
   from?: string;
+  /**
+   * How long a page waits for its e-mail to be delivered (the test e-mail, the welcome e-mail)
+   * before it says the mail server did not answer (default 20 seconds; tests use a short one).
+   */
+  sendTimeoutMs?: number;
 }
 
 /** Requests listed one by one in an e-mail; more are only counted. */
@@ -140,17 +163,23 @@ export const SMTP_TIMEOUTS = { connectionTimeout: 30_000, greetingTimeout: 30_00
  * too (?socketTimeout=120000).
  */
 export function smtpSender(smtpUrl: string, saveCopy?: (raw: Buffer) => void): NoticeSender {
-  return async (mail) => {
+  return async (mail, progress) => {
     const transport = nodemailer.createTransport({ url: smtpUrl, requireTLS: true, ...SMTP_TIMEOUTS });
     try {
-      await sendOne(transport, mail, saveCopy);
+      // mail.saveToSent === false (the recovery e-mail) skips the Sent copy even with SENT_IMAP_URL.
+      await sendOne(transport, mail, mail.saveToSent === false ? undefined : saveCopy, progress);
     } finally {
       transport.close();
     }
   };
 }
 
-async function sendOne(transport: ReturnType<typeof nodemailer.createTransport>, mail: NoticeMail, saveCopy?: (raw: Buffer) => void): Promise<void> {
+async function sendOne(
+  transport: ReturnType<typeof nodemailer.createTransport>,
+  mail: NoticeMail,
+  saveCopy?: (raw: Buffer) => void,
+  progress?: { delivered?: () => void },
+): Promise<void> {
   const message = {
     from: mail.from,
     to: mail.to,
@@ -167,12 +196,16 @@ async function sendOne(transport: ReturnType<typeof nodemailer.createTransport>,
   };
   if (!saveCopy) {
     await transport.sendMail(message);
+    // The e-mail went out: what follows can no longer make it fail.
+    progress?.delivered?.();
     return;
   }
   // Built once, so SMTP and the Sent mailbox get the same bytes (CRLF line endings, as IMAP needs).
   const node = new MailComposer({ ...message, newline: "windows" }).compile();
   const raw = await node.build();
   await transport.sendMail({ envelope: node.getEnvelope(), raw });
+  // The e-mail went out: what follows can no longer make it fail.
+  progress?.delivered?.();
   saveCopy(raw);
 }
 
@@ -251,12 +284,28 @@ interface Recipient {
   timeZone: string;
 }
 
+const LATE = Symbol("late");
+
+/** What `p` gives, or LATE when it takes longer than `ms`. */
+async function within<T>(p: Promise<T>, ms: number): Promise<T | typeof LATE> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<typeof LATE>((resolve) => {
+    timer = setTimeout(() => resolve(LATE), Math.max(0, ms));
+  });
+  try {
+    return await Promise.race([p, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export class RequestNotices {
   private readonly store: Store;
   private readonly send: NoticeSender | undefined;
   private readonly delayMs: number;
   private readonly gapMs: number;
   private readonly retryMs: number[];
+  private readonly sendTimeoutMs: number;
   private timer: NodeJS.Timeout | undefined;
   private dueAt = 0;
   private lastSentAt = 0;
@@ -275,6 +324,20 @@ export class RequestNotices {
     this.delayMs = opts.delayMs ?? 60_000;
     this.gapMs = opts.gapMs ?? 10 * 60_000;
     this.retryMs = opts.retryMs ?? [5 * 60_000, 30 * 60_000, 2 * 3600_000];
+    this.sendTimeoutMs = opts.sendTimeoutMs ?? 20_000;
+  }
+
+  /** Whether e-mails can be sent at all (SMTP_URL is set): then an approved person gets a welcome e-mail. */
+  get canSend(): boolean {
+    return this.send !== undefined;
+  }
+
+  /**
+   * Whether a password-recovery e-mail can be sent at all (the sign-in page hides its "forgot"
+   * link when it cannot): with SMTP_URL it can.
+   */
+  get recoveryAvailable(): boolean {
+    return this.canSend;
   }
 
   /** At startup: report requests that were not reported before the last stop. */
@@ -310,7 +373,9 @@ export class RequestNotices {
       text: [t("admin.notices.test.text", { site }, lang), "", "-- ", this.footer(lang)].join("\n"),
     };
     try {
-      await this.send!(mail);
+      // A late answer from the mail server may still let the e-mail go out after the page said
+      // it did not; it is only a test.
+      await this.sendInTime(mail);
       this.opts.log("Test e-mail about access requests sent to an administrator");
       return { ok: true, address: recipient.address };
     } catch (error) {
@@ -340,7 +405,10 @@ export class RequestNotices {
       inline: welcome.inline,
     };
     try {
-      await this.send(mail);
+      // The approval itself is done already. When the mail server answers too late, the welcome
+      // e-mail may still go out after the page said it did not: the person then hears twice,
+      // which is better than a page that waits for a minute.
+      await this.sendInTime(mail);
       this.opts.log("Welcome e-mail sent for an approved access request");
       return { ok: true, address: person.email };
     } catch (error) {
@@ -348,6 +416,49 @@ export class RequestNotices {
       this.opts.log(`Welcome e-mail for an approved access request failed (${problem})`);
       return { ok: false, problem };
     }
+  }
+
+  /**
+   * Send the password-recovery e-mail (the reset link) to the person, in the language of their
+   * account: through the operator's SMTP server, with replies to the operator's contact address.
+   */
+  async recovery(person: User, resetUrl: string): Promise<{ ok: true; address: string } | { ok: false; problem: NoticeProblem }> {
+    if (!this.send) return { ok: false, problem: "noSmtp" };
+    if (person.demo || !isEmail(person.email)) return { ok: false, problem: "recipient" };
+    const lang = isLocale(person.lang) ? person.lang : DEFAULT_LOCALE;
+    // saveToSent: false: the e-mail holds a live reset link; a copy in a mailbox anyone else
+    // can read (the operator's SENT_IMAP account) would be a takeover for an hour.
+    const mail: NoticeMail = { to: person.email, from: this.opts.from!, ...recoveryMail(lang, resetUrl, this.opts.publicUrl), ...(isEmail(CONTACT_EMAIL) ? { replyTo: CONTACT_EMAIL } : {}), saveToSent: false };
+    try {
+      await this.sendInTime(mail);
+      this.opts.log("Password-recovery e-mail sent to a user");
+      return { ok: true, address: person.email };
+    } catch (error) {
+      const problem = classifySendError(error);
+      this.opts.log(`Password-recovery e-mail failed (${problem})`);
+      return { ok: false, problem };
+    }
+  }
+
+  /**
+   * Send an e-mail while a page waits: the mail server can accept the connection and then never
+   * answer, so the page waits until the deadline at most, then throws a network error (ETIMEDOUT)
+   * that says it did not answer. The e-mail may still go out afterwards (a test that was a test,
+   * or the welcome of an approval that is done anyway). The copy in the Sent mailbox saves in
+   * the background and never extends the wait.
+   */
+  private async sendInTime(mail: NoticeMail): Promise<void> {
+    const send = this.send!;
+    let delivered!: () => void;
+    const wentOut = new Promise<"delivered">((resolve) => {
+      delivered = () => resolve("delivered");
+    });
+    const sending = send(mail, { delivered });
+    // The page may stop waiting: a failure after that must not become an unhandled rejection.
+    sending.catch(() => {});
+    // A sender that does not report the delivery has delivered when it is done.
+    const done = await within(Promise.race([wentOut, sending]), this.sendTimeoutMs);
+    if (done === LATE) throw Object.assign(new Error("The mail server did not answer in time"), { code: "ETIMEDOUT" });
   }
 
   /** Send now what is due (tests; the timer calls it otherwise). Runs one at a time. */

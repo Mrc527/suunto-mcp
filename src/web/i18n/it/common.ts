@@ -36,6 +36,7 @@ export default {
   "common.flash.user": "Utente aggiornato.",
   "common.flash.rejected": "Richiesta rifiutata ed eliminata.",
   "common.flash.deleted": "Eliminato.",
+  "common.flash.passwordreset": "Password aggiornata. Accedi, per favore.",
   "common.flash.welcome": "Ti diamo il benvenuto! Collega qui sotto il tuo account Suunto, poi collega la tua app di IA.",
   "common.flash.denied": "Accesso negato.",
   "common.flash.csrf": "Il modulo è scaduto. Riprova.",
@@ -49,6 +50,9 @@ export default {
   "common.error.title": "Errore",
   "common.error.somethingWrong": "Si è verificato un problema",
   "common.error.tryAgain": "Riprova tra qualche istante.",
+  "common.error.badRequestTitle": "Impossibile leggere questa richiesta",
+  "common.error.tooLarge": "Ciò che hai inviato è troppo grande. Torna indietro, accorcialo e riprova.",
+  "common.error.badRequest": "Il tuo browser ha inviato qualcosa che questo server non riesce a leggere. Torna indietro, ricarica la pagina e riprova.",
 
   "common.copy": "Copia",
 

@@ -32,18 +32,28 @@ import { OAuthProvider, plainText } from "./oauth.js";
 import { accountRoutes } from "./routes-account.js";
 import { adminRoutes } from "./routes-admin.js";
 import { authRoutes, passwordProblem } from "./routes-auth.js";
+import { recoveryRoutes } from "./routes-recovery.js";
 import { homeRoutes } from "./routes-home.js";
 import { legalRoutes } from "./routes-legal.js";
 import { oauthRoutes } from "./routes-oauth.js";
+import { hubRoutes } from "./hub.js";
 import { RequestNotices, smtpSender, smtpUrlProblem, smtpUserAddress, type NoticeSender, type NoticeTiming } from "./request-notices.js";
 import { imapSentAppender, SentCopies, sentImapUrlProblem } from "./sent-copy.js";
 import { localeMiddleware, t } from "./i18n/index.js";
 import { isEmail } from "./email.js";
 import { Cookies, LANGUAGE_COOKIE_DAYS, locals, parseCookies, securityHeaders, sessionMiddleware } from "./session.js";
 import { Store } from "./store.js";
+import { ALIAS_PATHS, parseHostList, Sites } from "./sites.js";
 
 export interface WebOptions {
   publicUrl: URL;
+  /**
+   * Other host names that serve the same MCP endpoint and OAuth (for example an older address that
+   * apps and directory listings still use). Pages there redirect to publicUrl. See sites.ts.
+   */
+  aliasDomains?: string[];
+  /** Host name of the hub page that lists the operator's MCP servers (hub.ts). */
+  hubDomain?: string;
   host: string;
   port: number;
   dataDir: string;
@@ -94,6 +104,14 @@ export interface WebOptions {
   /** How e-mails about access requests are sent, and when (tests). */
   sendNotice?: NoticeSender;
   noticeTiming?: NoticeTiming;
+  /**
+   * How long the administrator's test e-mail and the welcome e-mail (approving a request) wait
+   * for the mail server to deliver before they say it did not answer (default 20 seconds; tests
+   * use a short one).
+   */
+  checkTimeoutMs?: number;
+  /** How long a password-reset link stays valid (default one hour; tests use a short one). */
+  recoveryTtlMs?: number;
   log: (m: string) => void;
 }
 
@@ -156,11 +174,16 @@ export function suuntoRedirectUri(publicUrl: URL, configured: string | undefined
  * is a loopback address (localhost, 127.0.0.1 and [::1] are the same machine). Other names are
  * refused, so a web page cannot reach a local server through DNS rebinding.
  */
-export function isPublicHost(hostHeader: string | undefined, publicUrl: URL): boolean {
+/** The host name of a Host header (an IPv6 address in brackets), lower-cased; undefined for anything else. */
+function hostNameOf(hostHeader: string | undefined): string | undefined {
   // A host name or an IPv6 address in brackets, maybe with a port; nothing else.
   const match = /^(\[[0-9a-f:.]+\]|[a-z0-9.-]+?)\.?(?::\d{1,5})?$/i.exec(hostHeader?.trim() ?? "");
-  if (!match) return false;
-  const hostname = match[1]!.toLowerCase();
+  return match ? match[1]!.toLowerCase() : undefined;
+}
+
+export function isPublicHost(hostHeader: string | undefined, publicUrl: URL): boolean {
+  const hostname = hostNameOf(hostHeader);
+  if (hostname === undefined) return false;
   const own = publicUrl.hostname.toLowerCase();
   if (hostname === own) return true;
   return isLoopbackHost(own) && isLoopbackHost(hostname);
@@ -214,6 +237,8 @@ export function webOptionsFromEnv(env: Env, cli: { host?: string; port?: number 
   const matomo = matomoFromEnv(env, () => readSecret(env, "MATOMO_TOKEN"));
   return {
     publicUrl,
+    ...(parseHostList(env.ALIAS_DOMAINS).length ? { aliasDomains: parseHostList(env.ALIAS_DOMAINS) } : {}),
+    ...(parseHostList(env.HUB_DOMAIN)[0] ? { hubDomain: parseHostList(env.HUB_DOMAIN)[0]! } : {}),
     host,
     port,
     dataDir: env.DATA_DIR?.trim() || "./data",
@@ -261,6 +286,33 @@ function trustProxyValue(v: string | undefined): boolean | number | string {
   return v; // e.g. "loopback", "uniquelocal" or a list of addresses
 }
 
+/** Why a request body was refused by a parser (body-parser's error types and zlib's errors). */
+type BodyProblem = "parse" | "tooLarge" | "charset" | "encoding" | "other";
+
+function bodyProblem(error: { type?: unknown; code?: unknown }): BodyProblem {
+  if (error.type === "entity.parse.failed") return "parse";
+  if (error.type === "entity.too.large" || error.type === "parameters.too.many") return "tooLarge";
+  if (error.type === "charset.unsupported") return "charset";
+  // A body that is not the gzip (or deflate, br) its header says.
+  if (error.type === "encoding.unsupported" || (typeof error.code === "string" && error.code.startsWith("Z_"))) return "encoding";
+  return "other";
+}
+
+/**
+ * What apps are told about a refused body, in English and in fixed words: the parser's own
+ * message can quote the request (a JSON syntax error repeats part of the body).
+ */
+const BODY_PROBLEM_TEXT: Record<BodyProblem, string> = {
+  parse: "The request body is not valid JSON. Send it again as valid JSON.",
+  tooLarge: "The request body is too large. Send a smaller request.",
+  charset: "The request body uses a character set this server does not read. Send it as UTF-8.",
+  encoding: "The request body is compressed in a way this server cannot read, or is damaged. Send it uncompressed.",
+  other: "The request could not be read. Send it again as UTF-8, uncompressed.",
+};
+
+/** Endpoints that answer apps in OAuth's JSON format (RFC 6749 5.2), not with pages. */
+const OAUTH_PATHS = /^\/(token|revoke|register)\/?$|^\/\.well-known\//;
+
 export interface WebApp {
   app: express.Express;
   ctx: WebContext;
@@ -276,12 +328,13 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
     opts.dataDir === ":memory:" && !opts.masterKey ? randomBytes(32) : loadMasterKey(opts.dataDir, opts.masterKey, opts.log);
   const box = new SecretBox(masterKey);
   const store = new Store(db, box);
-  const publicUrl = new URL(opts.publicUrl.href.replace(/\/+$/, "") + "/");
-  const mcpUrl = new URL("mcp", publicUrl);
+  const sites = new Sites(opts.publicUrl, opts.aliasDomains ?? [], opts.hubDomain);
+  for (const warning of sites.warnings) opts.log(`warning: ${warning}`);
+  const publicUrl = sites.main.publicUrl;
+  const mcpUrl = sites.main.mcpUrl;
   const provider = new OAuthProvider({
     store,
-    issuer: publicUrl.href.replace(/\/+$/, ""),
-    mcpUrl,
+    sites,
     allowPrivateMetadataHosts: !!opts.allowPrivateClientMetadata,
     log: opts.log,
   });
@@ -338,11 +391,13 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
       ...(send ? { send } : {}),
       ...(from ? { from } : {}),
       ...opts.noticeTiming,
+      ...(opts.checkTimeoutMs ? { sendTimeoutMs: opts.checkTimeoutMs } : {}),
     }),
     live: new ActivityHub({ sessionActive: (hash) => store.sessionActive(hash), ...(opts.liveHeartbeatMs ? { heartbeatMs: opts.liveHeartbeatMs } : {}) }),
     cookies,
     publicUrl,
     mcpUrl,
+    sites,
     operator,
     ...(suuntoKeys ? { suuntoKeys } : {}),
     suuntoRedirectUri: redirectUri,
@@ -374,16 +429,48 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
     next();
   });
 
+  // The hub has its own pages. Other addresses serve what AI apps call there and send everything
+  // else (pages, where people sign in) to the main address.
+  const localeHandler = localeMiddleware(
+    { name: cookies.lang, serialize: (value) => cookies.serialize(cookies.lang, value, LANGUAGE_COOKIE_DAYS * 86_400) },
+    (header) => parseCookies(header)[cookies.lang],
+  );
+  const hub = sites.hub ? hubRoutes(ctx, localeHandler) : undefined;
+  // Host names that reach the server but are not configured (for example an older address left
+  // out of ALIAS_DOMAINS after DOMAIN changed) are refused by the host check below. Logged once
+  // per name, so the mistake is visible.
+  const unknownHosts = new Set<string>();
+  app.use((req, res, next) => {
+    if (hub && sites.isHub(req)) return hub(req, res, next);
+    if (!sites.forRequest(req).main && !ALIAS_PATHS.test(req.path)) {
+      // Temporary and not cached, so the move can be undone without browsers keeping the redirect.
+      res.setHeader("cache-control", "no-store");
+      res.redirect(307, `${sites.main.issuer}${req.originalUrl.startsWith("/") ? req.originalUrl : `/${req.originalUrl}`}`);
+      return;
+    }
+    const host = hostNameOf(req.headers.host) ?? "";
+    if (!sites.isKnownHost(host) && unknownHosts.size < 20 && /^[a-z0-9.-]{1,253}$/.test(host) && !/^(localhost|127\.\d+\.\d+\.\d+)$/.test(host) && !unknownHosts.has(host)) {
+      unknownHosts.add(host);
+      opts.log(`warning: a request for ${host}, which is neither the public URL, ALIAS_DOMAINS nor HUB_DOMAIN, is refused`);
+    }
+    next();
+  });
+
   // The pipeline's pull mode waits until revision and build are those of the image it published.
   const build = { ...(opts.revision ? { revision: opts.revision } : {}), ...(opts.build ? { build: opts.build } : {}) };
   app.get("/healthz", (_req, res) => void res.json({ status: "ok", version: VERSION, ...build }));
   // Every other request must name this server (the health check above is asked by address).
+  // The decision uses the Host header only: with a trusted proxy req.hostname also reads the
+  // client's X-Forwarded-Host (a web page sets it freely, and a proxy may append values), so a
+  // 421 decided on it would not happen. A reverse proxy passes the original Host on (the
+  // examples and the README require it), so the Host header is enough.
   app.use((req, res, next) => {
-    if (isPublicHost(req.headers.host, publicUrl)) return next();
+    const host = hostNameOf(req.headers.host);
+    if (isPublicHost(req.headers.host, publicUrl) || (host !== undefined && sites.isKnownHost(host))) return next();
     res.status(421).type("text").send("This server does not answer for this host name.");
   });
   app.use(brandRoutes());
-  app.use(securityTxtRoutes(publicUrl));
+  app.use(securityTxtRoutes(sites));
   app.use(mediaRoutes());
   app.get("/static/app.css", (_req, res) => void res.type("css").set("cache-control", "public, max-age=3600").send(APP_CSS));
   app.get("/static/app.js", (_req, res) => void res.type("js").set("cache-control", "public, max-age=3600").send(APP_JS));
@@ -395,12 +482,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
   app.use(mcpRoutes(ctx));
 
   // Browser endpoints, in the visitor's language.
-  app.use(
-    localeMiddleware(
-      { name: cookies.lang, serialize: (value) => cookies.serialize(cookies.lang, value, LANGUAGE_COOKIE_DAYS * 86_400) },
-      (header) => parseCookies(header)[cookies.lang],
-    ),
-  );
+  app.use(localeHandler);
   app.use(sessionMiddleware(store, cookies, opts.matomo?.userId === true));
   const { matomo } = opts;
   if (matomo) {
@@ -415,6 +497,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
   app.use(homeRoutes(ctx));
   app.use(legalRoutes(ctx));
   app.use(authRoutes(ctx));
+  app.use(recoveryRoutes(ctx, opts.recoveryTtlMs ? { ttlMs: opts.recoveryTtlMs } : {}));
   app.use(accountRoutes(ctx));
   app.use(adminRoutes(ctx));
 
@@ -432,16 +515,42 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
     }
     res.status(404).type("text").send("Not found");
   });
-  app.use((error: Error & { status?: number; statusCode?: number; expose?: boolean }, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((error: Error & { status?: number; statusCode?: number; type?: string; code?: unknown }, req: Request, res: Response, _next: NextFunction) => {
     const status = error.status ?? error.statusCode ?? 500;
-    if (status >= 400 && status < 500) {
-      // Client errors from body parsing (too large, malformed JSON or forms).
-      if (!res.headersSent) res.status(status).json({ error: "invalid_request", error_description: error.expose ? error.message : "Bad request" });
+    if (status >= 500) opts.log(`Unhandled error: ${redactForLog(error.message, [])}`);
+    if (res.headersSent) {
+      // The answer has started (a stream) and cannot become an error page. Left open, it would
+      // only end when the client gives up; closing it tells the client at once.
+      res.destroy();
       return;
     }
-    opts.log(`Unhandled error: ${redactForLog(error.message, [])}`);
-    if (res.headersSent) return;
-    if (_req.method === "GET" && (_req.headers.accept ?? "").includes("text/html")) {
+    if (status >= 400 && status < 500) {
+      // Client errors, mostly from the body parsers (too large, malformed JSON, an unknown
+      // charset or a damaged compressed body). Each caller gets them in its own format.
+      const problem = bodyProblem(error);
+      if (req.path === "/mcp" || req.path.startsWith("/mcp/")) {
+        // A JSON-RPC error, like the MCP SDK's own answers.
+        const code = problem === "parse" ? -32700 : -32600;
+        res.status(status).json({ jsonrpc: "2.0", error: { code, message: `${code === -32700 ? "Parse error" : "Invalid request"}: ${BODY_PROBLEM_TEXT[problem]}` }, id: null });
+        return;
+      }
+      if (OAUTH_PATHS.test(req.path)) {
+        res.status(status).json({ error: "invalid_request", error_description: BODY_PROBLEM_TEXT[problem] });
+        return;
+      }
+      // Everything else is a page or a form sent from one. Forms of the consent page are read
+      // before the app-wide security headers are set, so they are set here.
+      securityHeaders()(req, res, () => undefined);
+      page(
+        req,
+        res,
+        { title: t("common.error.badRequestTitle") },
+        html`<div class="sheet"><div class="sheet-head">${brandMark("lg")}<h1>${t("common.error.badRequestTitle")}</h1><p>${t(problem === "tooLarge" ? "common.error.tooLarge" : "common.error.badRequest")}</p></div><div class="center"><a class="button" href="/">${t("common.error.goHome")}</a></div></div>`,
+        status,
+      );
+      return;
+    }
+    if (req.method === "GET" && (req.headers.accept ?? "").includes("text/html")) {
       res
         .status(500)
         .type("html")
@@ -489,6 +598,8 @@ export async function startWebServer(opts: WebOptions): Promise<{ server: Server
   });
   opts.log(`Web mode listening on http://${opts.host}:${opts.port} (public URL ${web.ctx.publicUrl.href})`);
   opts.log(`MCP endpoint for AI apps: ${web.ctx.mcpUrl.href}`);
+  for (const alias of web.ctx.sites.aliases) opts.log(`Also answering on ${alias.publicUrl.href} (MCP endpoint ${alias.mcpUrl.href}; pages redirect to the main address)`);
+  if (web.ctx.sites.hub) opts.log(`Hub page: ${web.ctx.sites.hub.href}`);
   opts.log(`Suunto redirect URI (register it in the Suunto API Zone): ${web.ctx.suuntoRedirectUri}`);
   if (web.ctx.store.countUsers() === 0) opts.log(`No accounts yet: open ${web.ctx.publicUrl.href}signup to create the administrator account.`);
   const unreadable = web.ctx.store.countUnreadableSettings();
