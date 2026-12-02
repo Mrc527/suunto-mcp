@@ -33,6 +33,27 @@ export default {
   "auth.signUp.sendRequest": "Enviar solicitud",
   "auth.signUp.createAccount": "Crear cuenta",
   "auth.signUp.alreadyRegistered": "¿Ya tienes cuenta? <a href=\"/login\">Inicia sesión</a>.",
+  // Contraseña olvidada: un correo con un enlace para elegir una nueva contraseña
+  "auth.signIn.forgot": "¿Olvidaste tu contraseña? <a href=\"/forgot-password\">Recibe un enlace por correo</a>.",
+  "auth.forgot.title": "Restablecer tu contraseña",
+  "auth.forgot.intro": "Escribe la dirección con la que inicias sesión. Si existe una cuenta, recibirá un correo con un enlace para elegir una nueva contraseña.",
+  "auth.forgot.button": "Enviar enlace",
+  "auth.forgot.noChannel": "Este servidor no puede enviar correos, por lo que no se puede enviar ningún enlace. Contacta al responsable de este servidor.",
+  "auth.forgotSent.title": "Revisa tu correo",
+  "auth.forgotSent.sent": "Si existe una cuenta para {email}, acaba de recibir un correo con un enlace para elegir una nueva contraseña.",
+  "auth.forgotSent.expires": "El enlace es válido durante una hora.",
+  "auth.forgotSent.spam": "Si no llega nada en unos minutos, revisa tu carpeta de spam.",
+
+  // La página del enlace
+  "auth.reset.title": "Elige una nueva contraseña",
+  "auth.reset.intro": "Elige la nueva contraseña para la cuenta a la que pertenece este enlace. Reemplaza a la anterior, y la cuenta se desconecta de todos los navegadores y pierde sus apps conectadas.",
+  "auth.reset.newPassword": "Nueva contraseña",
+  "auth.reset.repeatPassword": "Repite la nueva contraseña",
+  "auth.reset.button": "Guardar la nueva contraseña",
+  "auth.reset.invalidTitle": "Este enlace ya no es válido",
+  "auth.reset.invalidText": "Los enlaces de restablecimiento solo funcionan una vez y son válidos durante una hora. Pide uno nuevo.",
+  "auth.reset.invalidButton": "Pedir un nuevo enlace",
+
   "auth.requestSent.title": "Solicitud enviada",
   "auth.requestSent.thanks": "Gracias. Un administrador revisará tu solicitud.",
   "auth.requestSent.noEmail": "No recibirás ningún correo electrónico, así que vuelve a consultar más tarde o pregunta al administrador.",

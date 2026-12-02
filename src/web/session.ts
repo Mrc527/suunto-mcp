@@ -153,6 +153,11 @@ export function csrfOk(req: Request, res: Response, cookies: Cookies): boolean {
   return !!cookie && safeEqual(sent, cookie);
 }
 
+/** The rate-limit key of an anonymous request: its IP address. */
+export function ipKey(req: Request): string {
+  return `ip:${ipKeyGenerator(req.ip ?? "unknown")}`;
+}
+
 /**
  * Per-user limit for expensive or sensitive actions (password checks run scrypt; "Connect Suunto"
  * starts a sign-in at Suunto). Keyed by the signed-in user, falling back to the IP.
@@ -165,7 +170,7 @@ export function perUserLimit(max: number, windowMs = 15 * 60_000): RequestHandle
     legacyHeaders: false,
     keyGenerator: (req, res) => {
       const s = locals(res).session;
-      return s ? `user:${s.user.id}` : `ip:${ipKeyGenerator(req.ip ?? "unknown")}`;
+      return s ? `user:${s.user.id}` : ipKey(req);
     },
     message: () => t("common.error.tooManyAttempts"),
   });

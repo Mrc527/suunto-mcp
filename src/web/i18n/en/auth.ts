@@ -40,6 +40,29 @@ export default {
   "auth.signUp.createAccount": "Create account",
   "auth.signUp.alreadyRegistered": "Already registered? <a href=\"/login\">Sign in</a>.",
 
+  // Forgot password: an e-mail with a link to choose a new password
+  "auth.signIn.forgot": "Forgot your password? <a href=\"/forgot-password\">Get a link by e-mail</a>.",
+  "auth.forgot.title": "Reset your password",
+  "auth.forgot.intro": "Enter the address you sign in with. If an account exists, it gets an e-mail with a link to choose a new password.",
+  "auth.forgot.button": "Send link",
+  "auth.forgot.noChannel": "This server cannot send e-mails, so no link can be sent. Contact the operator of this server.",
+  "auth.forgotSent.title": "Check your e-mail",
+  "auth.forgotSent.sent": "If an account exists for {email}, it just got an e-mail with a link to choose a new password.",
+  "auth.forgotSent.expires": "The link is valid for one hour.",
+  "auth.forgotSent.spam": "If nothing arrives within a few minutes, check your spam folder.",
+
+  // The link's page
+  "auth.reset.title": "Choose a new password",
+  "auth.reset.intro": "Choose the new password for the account this link belongs to. It replaces the old one, and signs the account out of all browsers and revokes its connected apps.",
+  "auth.reset.newPassword": "New password",
+  "auth.reset.repeatPassword": "Repeat new password",
+  "auth.reset.button": "Save new password",
+  "auth.reset.invalidTitle": "This link is no longer valid",
+  "auth.reset.invalidText": "Reset links work only once and are valid for one hour. Ask for a new one.",
+  "auth.reset.invalidButton": "Request a new link",
+
+  // Request sent
+
   // Request sent
   "auth.requestSent.title": "Request sent",
   "auth.requestSent.thanks": "Thank you. An administrator will review your request.",

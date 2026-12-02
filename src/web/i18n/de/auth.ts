@@ -37,6 +37,27 @@ export default {
   "auth.signUp.createAccount": "Account erstellen",
   "auth.signUp.alreadyRegistered": "Bereits registriert? <a href=\"/login\">Anmelden</a>.",
 
+  // Vergessenes Passwort: eine E-Mail mit einem Link zum Festlegen eines neuen Passworts
+  "auth.signIn.forgot": "Passwort vergessen? <a href=\"/forgot-password\">Link per E-Mail anfordern</a>.",
+  "auth.forgot.title": "Passwort zurücksetzen",
+  "auth.forgot.intro": "Gib die Adresse ein, mit der du dich anmeldest. Wenn es einen Account gibt, bekommt er eine E-Mail mit einem Link zum Festlegen eines neuen Passworts.",
+  "auth.forgot.button": "Link senden",
+  "auth.forgot.noChannel": "Dieser Server kann keine E-Mails senden, daher kann kein Link gesendet werden. Wende dich an den Betreiber dieses Servers.",
+  "auth.forgotSent.title": "Prüfe dein Postfach",
+  "auth.forgotSent.sent": "Wenn es einen Account für {email} gibt, hat er gerade eine E-Mail mit einem Link zum Festlegen eines neuen Passworts bekommen.",
+  "auth.forgotSent.expires": "Der Link ist eine Stunde gültig.",
+  "auth.forgotSent.spam": "Wenn in wenigen Minuten nichts eintrifft, prüfe den Spam-Ordner.",
+
+  // Die Seite des Links
+  "auth.reset.title": "Neues Passwort festlegen",
+  "auth.reset.intro": "Wähle das neue Passwort für den Account, zu dem dieser Link gehört. Es ersetzt das alte, meldet den Account in allen Browsern ab und widerruft seine verbundenen Apps.",
+  "auth.reset.newPassword": "Neues Passwort",
+  "auth.reset.repeatPassword": "Neues Passwort wiederholen",
+  "auth.reset.button": "Neues Passwort speichern",
+  "auth.reset.invalidTitle": "Dieser Link ist nicht mehr gültig",
+  "auth.reset.invalidText": "Links zum Zurücksetzen gelten nur einmal und sind eine Stunde gültig. Fordere einen neuen an.",
+  "auth.reset.invalidButton": "Neuen Link anfordern",
+
   "auth.requestSent.title": "Anfrage gesendet",
   "auth.requestSent.thanks": "Danke. Ein Administrator prüft deine Anfrage.",
   "auth.requestSent.noEmail": "Du bekommst keine E-Mail. Schau also später wieder vorbei oder frag den Administrator.",

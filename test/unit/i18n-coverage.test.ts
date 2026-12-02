@@ -142,10 +142,19 @@ async function check(browser: Browser, path: string): Promise<string[]> {
 const adminId = () => web.ctx.store.getUserByEmail("admin@example.com")!.id;
 
 describe("every visible text is translated", () => {
-  it("start, sign-in, sign-up and error pages", async () => {
+  it("start, sign-in, sign-up, forgot password and error pages", async () => {
     const visitor = new Browser();
     visitor.jar.set("sum_lang", "it");
-    for (const path of ["/", "/login", "/signup", "/does-not-exist"]) expect(await check(visitor, path), path).toEqual([]);
+    for (const path of ["/", "/login", "/signup", "/forgot-password", "/does-not-exist"]) expect(await check(visitor, path), path).toEqual([]);
+  });
+
+  it("the password reset pages, live and invalid", async () => {
+    const visitor = new Browser();
+    visitor.jar.set("sum_lang", "it");
+    const id = web.ctx.store.getUserByEmail("admin@example.com")!.id;
+    const token = web.ctx.store.createPasswordReset(id, 60 * 60_000);
+    expect(await check(visitor, `/reset-password?token=${token}`), "reset form").toEqual([]);
+    expect(await check(visitor, "/reset-password?token=not-a-real-token"), "reset invalid").toEqual([]);
   });
 
   it("privacy policy and terms of use", async () => {

@@ -137,6 +137,17 @@ const MIGRATIONS: string[] = [
   `,
   // 3: the usage statistics on the admin page read the activity of all users by time.
   `CREATE INDEX activity_at ON activity(at);`,
+  // 4: password recovery: single-use reset tokens (only the hash is stored; they expire and a
+  // new one replaces the old one)
+  `CREATE TABLE password_resets (
+     token_hash TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL,
+     used_at INTEGER
+   );
+   CREATE INDEX password_resets_user ON password_resets(user_id);
+   CREATE INDEX password_resets_expiry ON password_resets(expires_at);`,
 ];
 
 export type Db = DatabaseSync;

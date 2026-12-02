@@ -32,6 +32,7 @@ export default {
   "common.flash.user": "Utilisateur mis à jour.",
   "common.flash.rejected": "Demande refusée et supprimée.",
   "common.flash.deleted": "Suppression effectuée.",
+  "common.flash.passwordreset": "Mot de passe mis à jour. Veuillez vous connecter.",
   "common.flash.welcome": "Bienvenue ! Connectez votre compte Suunto ci-dessous, puis connectez votre app d'IA.",
   "common.flash.denied": "L'accès a été refusé.",
   "common.flash.csrf": "Votre formulaire a expiré. Veuillez réessayer.",

@@ -37,6 +37,7 @@ export default {
   "common.flash.user": "用户已更新。",
   "common.flash.rejected": "申请已拒绝并删除。",
   "common.flash.deleted": "已删除。",
+  "common.flash.passwordreset": "密码已更新。请登录。",
   "common.flash.welcome": "欢迎！请先在下方连接你的 Suunto 账户，然后连接你的 AI 应用。",
   "common.flash.denied": "已拒绝访问。",
   "common.flash.csrf": "表单已过期。请重试。",

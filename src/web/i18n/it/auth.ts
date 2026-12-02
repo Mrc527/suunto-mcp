@@ -37,6 +37,27 @@ export default {
   "auth.signUp.createAccount": "Crea account",
   "auth.signUp.alreadyRegistered": "Hai già un account? <a href=\"/login\">Accedi</a>.",
 
+  // Password dimenticata: un'e-mail con un link per scegliere una nuova password
+  "auth.signIn.forgot": "Hai dimenticato la password? <a href=\"/forgot-password\">Ricevi un link per e-mail</a>.",
+  "auth.forgot.title": "Reimposta la password",
+  "auth.forgot.intro": "Inserisci l'indirizzo con cui accedi. Se esiste un account, riceverà un'e-mail con un link per scegliere una nuova password.",
+  "auth.forgot.button": "Invia link",
+  "auth.forgot.noChannel": "Questo server non può inviare e-mail, quindi non è possibile inviare un link. Contatta il gestore di questo server.",
+  "auth.forgotSent.title": "Controlla la tua posta",
+  "auth.forgotSent.sent": "Se esiste un account per {email}, ha appena ricevuto un'e-mail con un link per scegliere una nuova password.",
+  "auth.forgotSent.expires": "Il link è valido per un'ora.",
+  "auth.forgotSent.spam": "Se non arriva nulla entro pochi minuti, controlla la cartella spam.",
+
+  // La pagina del link
+  "auth.reset.title": "Scegli una nuova password",
+  "auth.reset.intro": "Scegli la nuova password per l'account a cui questo link appartiene. Sostituisce quella vecchia, e l'account viene disconnesso da tutti i browser e perde le app collegate.",
+  "auth.reset.newPassword": "Nuova password",
+  "auth.reset.repeatPassword": "Ripeti la nuova password",
+  "auth.reset.button": "Salva la nuova password",
+  "auth.reset.invalidTitle": "Questo link non è più valido",
+  "auth.reset.invalidText": "I link di reimpostazione funzionano una sola volta e sono validi per un'ora. Richiedine uno nuovo.",
+  "auth.reset.invalidButton": "Richiedi un nuovo link",
+
   "auth.requestSent.title": "Richiesta inviata",
   "auth.requestSent.thanks": "Grazie. Un amministratore esaminerà la tua richiesta.",
   "auth.requestSent.noEmail": "Non riceverai alcuna e-mail: ricontrolla più tardi o chiedi all'amministratore.",

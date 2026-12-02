@@ -85,6 +85,7 @@ export function authRoutes(ctx: WebContext): Router {
           <div class="stack"><button type="submit" class="block">${t("auth.signIn.button")}</button></div>
         </form>
         </div>
+        ${ctx.notices.recoveryAvailable ? html`<p class="muted">${th("auth.signIn.forgot")}</p>` : ""}
         ${allowed
           ? html`<p class="muted">${th(approval ? "auth.signIn.noAccountRequest" : "auth.signIn.noAccountCreate", { url: `/signup?next=${encodeURIComponent(next)}` })}</p>`
           : ""}

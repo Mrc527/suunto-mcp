@@ -33,6 +33,27 @@ export default {
   "auth.signUp.sendRequest": "Envoyer la demande",
   "auth.signUp.createAccount": "Créer le compte",
   "auth.signUp.alreadyRegistered": "Déjà inscrit ? <a href=\"/login\">Connectez-vous</a>.",
+  // Mot de passe oublié : un e-mail avec un lien pour choisir un nouveau mot de passe
+  "auth.signIn.forgot": "Mot de passe oublié ? <a href=\"/forgot-password\">Recevez un lien par e-mail</a>.",
+  "auth.forgot.title": "Réinitialiser votre mot de passe",
+  "auth.forgot.intro": "Saisissez l'adresse avec laquelle vous vous connectez. S'il existe un compte, il recevra un e-mail avec un lien pour choisir un nouveau mot de passe.",
+  "auth.forgot.button": "Envoyer le lien",
+  "auth.forgot.noChannel": "Ce serveur ne peut pas envoyer d'e-mails, donc aucun lien ne peut être envoyé. Contactez l'exploitant de ce serveur.",
+  "auth.forgotSent.title": "Vérifiez votre boîte mail",
+  "auth.forgotSent.sent": "S'il existe un compte pour {email}, il vient de recevoir un e-mail avec un lien pour choisir un nouveau mot de passe.",
+  "auth.forgotSent.expires": "Le lien est valable une heure.",
+  "auth.forgotSent.spam": "Si rien n'arrive dans quelques minutes, vérifiez votre dossier spam.",
+
+  // La page du lien
+  "auth.reset.title": "Choisissez un nouveau mot de passe",
+  "auth.reset.intro": "Choisissez le nouveau mot de passe du compte auquel ce lien appartient. Il remplace l'ancien, et le compte est déconnecté de tous les navigateurs et perd ses applications connectées.",
+  "auth.reset.newPassword": "Nouveau mot de passe",
+  "auth.reset.repeatPassword": "Répétez le nouveau mot de passe",
+  "auth.reset.button": "Enregistrer le nouveau mot de passe",
+  "auth.reset.invalidTitle": "Ce lien n'est plus valide",
+  "auth.reset.invalidText": "Les liens de réinitialisation ne fonctionnent qu'une fois et sont valables une heure. Demandez-en un nouveau.",
+  "auth.reset.invalidButton": "Demander un nouveau lien",
+
   "auth.requestSent.title": "Demande envoyée",
   "auth.requestSent.thanks": "Merci. Un administrateur va examiner votre demande.",
   "auth.requestSent.noEmail": "Vous ne recevrez pas d'e-mail : revenez plus tard ou renseignez-vous auprès de l'administrateur.",

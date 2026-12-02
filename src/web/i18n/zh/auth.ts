@@ -37,6 +37,27 @@ export default {
   "auth.signUp.createAccount": "创建账户",
   "auth.signUp.alreadyRegistered": "已有账户？<a href=\"/login\">登录</a>。",
 
+  // 忘记密码：一封包含链接的电子邮件，用于设置新密码
+  "auth.signIn.forgot": "忘记密码？<a href=\"/forgot-password\">通过电子邮件获取链接</a>。",
+  "auth.forgot.title": "重置密码",
+  "auth.forgot.intro": "请输入你登录时使用的电子邮件地址。如果存在该账户，它会收到一封包含链接的电子邮件，用于设置新密码。",
+  "auth.forgot.button": "发送链接",
+  "auth.forgot.noChannel": "此服务器无法发送电子邮件，因此无法发送链接。请联系此服务器的运营者。",
+  "auth.forgotSent.title": "请查看你的邮箱",
+  "auth.forgotSent.sent": "如果存在 {email} 的账户，它刚刚收到了一封包含链接的电子邮件，用于设置新密码。",
+  "auth.forgotSent.expires": "链接在一小时内有效。",
+  "auth.forgotSent.spam": "如果几分钟内没有收到，请查看垃圾邮件文件夹。",
+
+  // 链接的页面
+  "auth.reset.title": "设置新密码",
+  "auth.reset.intro": "请为此链接所属的账户设置新密码。它将替换旧密码，并且账户会从所有浏览器中登出，其已连接的应用将失去访问权限。",
+  "auth.reset.newPassword": "新密码",
+  "auth.reset.repeatPassword": "重复新密码",
+  "auth.reset.button": "保存新密码",
+  "auth.reset.invalidTitle": "此链接已不再有效",
+  "auth.reset.invalidText": "重置链接只能使用一次，且在一小时内有效。请重新申请一个。",
+  "auth.reset.invalidButton": "申请新链接",
+
   "auth.requestSent.title": "申请已发送",
   "auth.requestSent.thanks": "谢谢。管理员将审核你的申请。",
   "auth.requestSent.noEmail": "你不会收到电子邮件通知，请稍后回来查看，或询问管理员。",

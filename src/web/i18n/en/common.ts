@@ -41,6 +41,7 @@ export default {
   "common.flash.user": "User updated.",
   "common.flash.rejected": "Request rejected and deleted.",
   "common.flash.deleted": "Deleted.",
+  "common.flash.passwordreset": "Password updated. Please sign in.",
   "common.flash.welcome": "Welcome! Connect your Suunto account below, then connect your AI app.",
   "common.flash.denied": "Access was denied.",
   "common.flash.csrf": "Your form expired. Please try again.",

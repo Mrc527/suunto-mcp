@@ -189,6 +189,14 @@ export default {
   "admin.welcome.terms": "- Es gelten die Nutzungsbedingungen: {url}",
   "admin.welcome.questions": "Fragen? Antworte einfach auf diese E-Mail.",
 
+  // Passwort-Reset-E-Mail an eine Person (im Klartext, in der Sprache ihres Accounts)
+  "admin.recoveryMail.subject": "Setze dein Passwort für {app} zurück",
+  "admin.recoveryMail.hello": "Hallo,",
+  "admin.recoveryMail.asked": "Du hast angefragt, das Passwort deines {app}-Accounts zurückzusetzen. Lege ein neues an dieser Adresse fest:",
+  "admin.recoveryMail.expiry": "Der Link ist eine Stunde gültig. Bis du ein neues Passwort festlegst, ändert sich nichts: Dein Passwort und deine verbundenen Apps sind nicht betroffen.",
+  "admin.recoveryMail.ignore": "Wenn du kein Zurücksetzen angefragt hast, kannst du diese E-Mail ignorieren: Dein Passwort hat sich nicht geändert.",
+  "admin.recoveryMail.button": "Neues Passwort festlegen",
+
   "admin.invites.title": "Einladungen",
   "admin.invites.note": "Notiz (für wen)",
   "admin.invites.days": "Gültigkeit (Tage)",
@@ -243,6 +251,9 @@ export default {
   "admin.users.confirmDisable": "Diesen Account deaktivieren und seine Apps trennen?",
   "admin.users.resetPassword": "Passwort zurücksetzen",
   "admin.users.confirmResetPassword": "Ein neues temporäres Passwort für diesen Benutzer erstellen?",
+  "admin.users.sendResetLink": "Link senden",
+  "admin.recovery.sent": "Ein Link zum Zurücksetzen des Passworts ging an {email}.",
+  "admin.recovery.notSent": "Kein Link zum Zurücksetzen des Passworts konnte an {email} gesendet werden: {reason}.",
   "admin.users.makeDemo": "Zum Demo-Account machen",
   "admin.users.confirmMakeDemo": "{email} in einen Demo-Account umwandeln? Die Suunto-Verbindung wird gelöscht (dieser Server beendet dabei auch den Zugriff bei Suunto), und die verbundenen Apps sehen ab sofort die Beispieldaten.",
   "admin.users.makeNormal": "Zum normalen Account machen",

@@ -52,6 +52,7 @@ export const FLASH: Record<string, { kind: "ok" | "error" | "info"; key: Message
   removed: { kind: "ok", key: "common.flash.removed" },
   revoked: { kind: "ok", key: "common.flash.revoked" },
   password: { kind: "ok", key: "common.flash.password" },
+  passwordreset: { kind: "ok", key: "common.flash.passwordreset" },
   sessions: { kind: "ok", key: "common.flash.sessions" },
   settings: { kind: "ok", key: "common.flash.settings" },
   user: { kind: "ok", key: "common.flash.user" },
@@ -118,6 +119,13 @@ function formPage(req: Request): { path: string; query: URLSearchParams } {
       return { path: "/oauth/consent", query };
     }
     return { path: "/", query };
+  }
+  if (section === "forgot-password") return { path: "/forgot-password", query };
+  if (section === "reset-password") {
+    // The token stays with the page in another language (it is a hidden form field).
+    const token = typeof req.body?.token === "string" ? req.body.token : "";
+    if (/^[A-Za-z0-9_-]{1,200}$/.test(token)) query.set("token", token);
+    return { path: "/reset-password", query };
   }
   if (section === "account") {
     if (/^\/account\/(password|sessions|delete)\/?$/.test(req.path)) return { path: "/account/security", query };
