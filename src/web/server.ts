@@ -94,6 +94,12 @@ export interface WebOptions {
   /** How e-mails about access requests are sent, and when (tests). */
   sendNotice?: NoticeSender;
   noticeTiming?: NoticeTiming;
+  /**
+   * How long the administrator's test e-mail and the welcome e-mail (approving a request) wait
+   * for the mail server to deliver before they say it did not answer (default 20 seconds; tests
+   * use a short one).
+   */
+  checkTimeoutMs?: number;
   log: (m: string) => void;
 }
 
@@ -365,6 +371,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
       ...(send ? { send } : {}),
       ...(from ? { from } : {}),
       ...opts.noticeTiming,
+      ...(opts.checkTimeoutMs ? { sendTimeoutMs: opts.checkTimeoutMs } : {}),
     }),
     live: new ActivityHub({ sessionActive: (hash) => store.sessionActive(hash), ...(opts.liveHeartbeatMs ? { heartbeatMs: opts.liveHeartbeatMs } : {}) }),
     cookies,
