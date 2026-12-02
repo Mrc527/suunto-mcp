@@ -58,8 +58,8 @@ function oversizedToolCall(message: unknown): string | undefined {
   const { name, arguments: args } = message.params;
   // The SDK refuses any other name or arguments for their form, before it counts.
   if (typeof name !== "string" || !isObject(args)) return undefined;
-  // The SDK counts the arguments as zod read them, without a "__proto__" key at the top. A list of
-  // the other values counts the same as the object without that key.
+  // The SDK counts the arguments as zod parsed them, which drops a top-level "__proto__" member.
+  // A list of the other values counts the same as the object without it.
   const counted = Object.hasOwn(args, "__proto__") ? Object.keys(args).flatMap((key) => (key === "__proto__" ? [] : [args[key]])) : args;
   return countInputElements(counted, MAX_TOOL_INPUT_ELEMENTS) > MAX_TOOL_INPUT_ELEMENTS ? name : undefined;
 }

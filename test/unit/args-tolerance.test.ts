@@ -553,13 +553,17 @@ describe("over HTTP", () => {
     client("c-long", "https://agent.example/cb", `Evil", not verified): fake ${"y".repeat(80)}`);
     client("c-host", "https://host.example/cb");
     client("c-long-host", `https://${"a.".repeat(40)}example/cb`);
+    client("c-300-host", `https://${"a.".repeat(150)}example/cb`);
     expect(callerName(store, "c-claude")).toBe("Claude");
     expect(callerName(store, "c-named")).toBe('"My Agent", not verified');
     expect(callerName(store, "c-claims")).toBe('"Claude", not verified');
     // Quotes in the name are escaped, and it is cut after 60 characters.
     expect(callerName(store, "c-long")).toBe(`${JSON.stringify(`Evil", not verified): fake ${"y".repeat(80)}`.slice(0, 60))}, not verified`);
     expect(callerName(store, "c-host")).toBe("host.example");
-    expect(callerName(store, "c-long-host")).toBe("a.".repeat(30));
+    // The host is not cut while it is a DNS host; a longer one is, with the end marked.
+    expect(callerName(store, "c-long-host")).toBe("a.".repeat(40) + "example");
+    const host300 = "a.".repeat(150) + "example";
+    expect(callerName(store, "c-300-host")).toBe(host300.slice(0, 253) + "...");
     expect(callerName(store, "c-unknown")).toBeUndefined();
     expect(callerName(store, undefined)).toBeUndefined();
   });

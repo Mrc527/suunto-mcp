@@ -85,7 +85,8 @@ export function callerName(store: Pick<Store, "clientInfo">, clientId: string | 
   const short = (text: string) => [...text].slice(0, 60).join("");
   if (app.known) return app.known;
   if (app.name) return `${JSON.stringify(short(app.name))}, not verified`;
-  return app.host === undefined ? undefined : short(app.host);
+  // A DNS host has at most 253 characters; a client metadata document can give a longer one.
+  return app.host && app.host.length > 253 ? `${app.host.slice(0, 253)}...` : app.host;
 }
 
 function branding(ctx: WebContext): { icons: Icon[]; websiteUrl: string } {
@@ -112,7 +113,9 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined): McpServer {
   const user = auth ? ctx.store.getUser(String(auth.extra?.userId ?? "")) : undefined;
   // The route answered 401 for these already; the account was disabled in between.
   if (!auth || !user || user.disabled) throw new Error("Account not active");
-  const caller = () => callerName(ctx.store, auth.clientId);
+  // The app is looked up once per request: identifyApp reads every address the client returns to.
+  let app: { name: string | undefined } | undefined;
+  const caller = () => (app ??= { name: callerName(ctx.store, auth.clientId) }).name;
   try {
     // "Needs reconnect" does not block tool calls: Suunto has refused refresh tokens by mistake
     // during outages. The user's Suunto session decides (it tries again after a cool-down) and
