@@ -148,6 +148,33 @@ const MIGRATIONS: string[] = [
    );
    CREATE INDEX password_resets_user ON password_resets(user_id);
    CREATE INDEX password_resets_expiry ON password_resets(expires_at);`,
+  // 5: MCP Events (webhook delivery): what AI apps subscribed to. No workout data: deliveries are
+  // kept in memory only.
+  `CREATE TABLE mcp_subscriptions (
+     -- Derived from (user, url, name, arguments): the same subscription keeps its id.
+     id TEXT PRIMARY KEY,
+     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     -- The OAuth token family it was made or last renewed with: revoking the app ends it.
+     token_family TEXT NOT NULL,
+     name TEXT NOT NULL,
+     arguments TEXT NOT NULL,
+     url TEXT NOT NULL,
+     -- 'chatgpt': the earlier draft ChatGPT follows (webhook-id = eventId, no control envelopes);
+     -- 'spec': the extension's specification.
+     dialect TEXT NOT NULL DEFAULT 'spec',
+     -- The app's signing secret, encrypted (the subscription id is the associated data); the one it
+     -- replaced signs too for a short time.
+     secret_enc TEXT NOT NULL,
+     old_secret_enc TEXT,
+     old_secret_until INTEGER,
+     created_at INTEGER NOT NULL,
+     verified_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL,
+     last_delivery_at INTEGER,
+     last_error TEXT,
+     failed_since INTEGER
+   );
+   CREATE INDEX mcp_subscriptions_user ON mcp_subscriptions(user_id, expires_at);`,
 ];
 
 export type Db = DatabaseSync;

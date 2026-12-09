@@ -411,7 +411,7 @@ describe("what the privacy policy states matches the code", () => {
 
   it("has no place in the database for IP addresses, workouts or health data", () => {
     const tables = (web.ctx.store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((t) => t.name);
-    expect(tables.sort()).toEqual(["activity", "invites", "oauth_clients", "oauth_codes", "oauth_pending", "oauth_tokens", "password_resets", "sessions", "settings", "suunto_calls", "suunto_oauth_states", "users"]);
+    expect(tables.sort()).toEqual(["activity", "invites", "mcp_subscriptions", "oauth_clients", "oauth_codes", "oauth_pending", "oauth_tokens", "password_resets", "sessions", "settings", "suunto_calls", "suunto_oauth_states", "users"]);
     for (const table of tables) {
       const columns = (web.ctx.store.db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
       for (const column of columns) {
@@ -426,6 +426,26 @@ describe("what the privacy policy states matches the code", () => {
     // The call limits keep only who sent a request to Suunto and when.
     const calls = (web.ctx.store.db.prepare("PRAGMA table_info(suunto_calls)").all() as { name: string }[]).map((c) => c.name);
     expect(calls.sort()).toEqual(["at", "user_id"]);
+    // MCP Events keep the subscription (event, filter, the app's callback), never a workout.
+    const subscriptions = (web.ctx.store.db.prepare("PRAGMA table_info(mcp_subscriptions)").all() as { name: string }[]).map((c) => c.name);
+    expect(subscriptions.sort()).toEqual([
+      "arguments",
+      "created_at",
+      "dialect",
+      "expires_at",
+      "failed_since",
+      "id",
+      "last_delivery_at",
+      "last_error",
+      "name",
+      "old_secret_enc",
+      "old_secret_until",
+      "secret_enc",
+      "token_family",
+      "url",
+      "user_id",
+      "verified_at",
+    ]);
   });
 
   it("states the backup and log limits of the deploy files", async () => {

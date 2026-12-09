@@ -921,7 +921,7 @@ describe("account deletion by the user", () => {
 
 describe("client metadata SSRF protection", () => {
   it("classifies private addresses in every notation", async () => {
-    const { isPrivateAddress } = await import("../../src/web/oauth.js");
+    const { isPrivateAddress } = await import("../../src/web/net-guard.js");
     for (const ip of ["127.0.0.1", "10.1.2.3", "169.254.169.254", "192.168.1.1", "::1", "::", "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:a9fe:a9fe", "0:0:0:0:0:ffff:a9fe:a9fe", "64:ff9b::a9fe:a9fe", "2002:a9fe:a9fe::1", "fe80::1", "fd12::1", "::127.0.0.1", "not-an-ip"]) {
       expect(isPrivateAddress(ip), ip).toBe(true);
     }

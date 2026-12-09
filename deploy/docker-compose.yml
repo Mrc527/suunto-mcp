@@ -54,6 +54,8 @@ services:
       MATOMO_TOKEN: ${MATOMO_TOKEN:-}
       # true sends the sign-in email address as Matomo User ID (signed-in pages, MCP events).
       MATOMO_USER_ID: ${MATOMO_USER_ID:-}
+      # Optional secret: the Suunto notification secret; with it, MCP Events are on.
+      SUUNTO_WEBHOOK_SECRET: ${SUUNTO_WEBHOOK_SECRET:-}
     volumes:
       - data:/data
 

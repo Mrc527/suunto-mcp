@@ -26,7 +26,11 @@ import { brandRoutes } from "./brand.js";
 import { securityTxtRoutes } from "./security-txt.js";
 import { mediaRoutes } from "./media.js";
 import { ActivityHub } from "./live.js";
+import { EventStore } from "./event-store.js";
+import { McpEvents } from "./events.js";
 import { McpAnalytics, type HitSender } from "./mcp-analytics.js";
+import { SUUNTO_WEBHOOK_PATH, suuntoWebhookRoutes } from "./suunto-webhook.js";
+import type { WebhookSender } from "./webhooks.js";
 import { mcpRoutes } from "./mcp-endpoint.js";
 import { OAuthProvider, plainText } from "./oauth.js";
 import { accountRoutes } from "./routes-account.js";
@@ -90,6 +94,19 @@ export interface WebOptions {
   matomo?: MatomoSettings;
   /** How the MCP endpoint's Matomo events are sent (tests; default: over HTTP). */
   sendMatomoHit?: HitSender;
+  /**
+   * The notification secret of the app in the Suunto API Zone (SUUNTO_WEBHOOK_SECRET). With it,
+   * MCP Events are on: Suunto reports new workouts at /suunto/webhook and AI apps can subscribe.
+   */
+  suuntoWebhookSecret?: string;
+  /** How MCP Events reach the apps' callbacks (tests; default: https to public addresses only). */
+  sendWebhook?: WebhookSender;
+  /** Accept http callbacks on private addresses (tests only). */
+  allowPrivateCallbacks?: boolean;
+  /** Waits between delivery attempts of MCP Events (tests use short ones). */
+  eventRetryDelaysMs?: readonly number[];
+  /** Callback verifications per account in 10 minutes (tests). */
+  eventVerifyLimit?: number;
   platform?: NodeJS.Platform;
   /** The commit the Docker image was built from (REVISION); /healthz reports it. */
   revision?: string;
@@ -235,6 +252,7 @@ export function webOptionsFromEnv(env: Env, cli: { host?: string; port?: number 
   if (fromAddress && !isEmail(fromAddress)) throw new ConfigError("NOTIFY_FROM must be an e-mail address (or a name and an address in < >)");
   if (smtpUrl && !notifyFrom && !smtpUserAddress(smtpUrl)) throw new ConfigError(NO_SENDER);
   const matomo = matomoFromEnv(env, () => readSecret(env, "MATOMO_TOKEN"));
+  const suuntoWebhookSecret = readSecret(env, "SUUNTO_WEBHOOK_SECRET");
   return {
     publicUrl,
     ...(parseHostList(env.ALIAS_DOMAINS).length ? { aliasDomains: parseHostList(env.ALIAS_DOMAINS) } : {}),
@@ -258,6 +276,7 @@ export function webOptionsFromEnv(env: Env, cli: { host?: string; port?: number 
     ...(sentImapUrl ? { sentImapUrl } : {}),
     ...(sentImapMailbox ? { sentImapMailbox } : {}),
     ...(matomo ? { matomo } : {}),
+    ...(suuntoWebhookSecret ? { suuntoWebhookSecret } : {}),
     ...(env.REVISION?.trim() ? { revision: env.REVISION.trim() } : {}),
     ...(env.BUILD?.trim() ? { build: env.BUILD.trim() } : {}),
     log,
@@ -377,6 +396,19 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
   const mcpAnalytics = opts.matomo?.trackMcp
     ? new McpAnalytics({ matomo: opts.matomo, mcpUrl: mcpUrl.href, masterKey, log: opts.log, ...(opts.sendMatomoHit ? { send: opts.sendMatomoHit } : {}) })
     : undefined;
+  const events = opts.suuntoWebhookSecret
+    ? new McpEvents({
+        store,
+        events: new EventStore(db, box),
+        pool,
+        masterKey,
+        log: opts.log,
+        ...(opts.sendWebhook ? { send: opts.sendWebhook } : {}),
+        ...(opts.allowPrivateCallbacks ? { allowPrivateCallbacks: true } : {}),
+        ...(opts.eventRetryDelaysMs ? { retryDelaysMs: opts.eventRetryDelaysMs } : {}),
+        ...(opts.eventVerifyLimit ? { verifyLimit: opts.eventVerifyLimit } : {}),
+      })
+    : undefined;
   const cookies = new Cookies(publicUrl.protocol === "https:");
   const ctx: WebContext = {
     store,
@@ -384,6 +416,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
     pool,
     demo,
     ...(mcpAnalytics ? { mcpAnalytics } : {}),
+    ...(events ? { events } : {}),
     notices: new RequestNotices({
       store,
       publicUrl,
@@ -479,6 +512,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
   }
 
   // Machine endpoints (no cookies, no HTML).
+  if (events && opts.suuntoWebhookSecret) app.use(suuntoWebhookRoutes(events, opts.suuntoWebhookSecret, opts.log));
   app.use(mcpRoutes(ctx));
 
   // Browser endpoints, in the visitor's language.
@@ -566,6 +600,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
   const cleanup = setInterval(() => {
     try {
       store.cleanup();
+      events?.cleanup();
     } catch (error) {
       opts.log(`Cleanup failed: ${(error as Error).message}`);
     }
@@ -585,6 +620,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
       await pool.closeAll();
       // After the pool: a tool call that just ended recorded its event.
       await mcpAnalytics?.close();
+      await events?.close();
       db.close();
     },
   };
@@ -601,6 +637,9 @@ export async function startWebServer(opts: WebOptions): Promise<{ server: Server
   for (const alias of web.ctx.sites.aliases) opts.log(`Also answering on ${alias.publicUrl.href} (MCP endpoint ${alias.mcpUrl.href}; pages redirect to the main address)`);
   if (web.ctx.sites.hub) opts.log(`Hub page: ${web.ctx.sites.hub.href}`);
   opts.log(`Suunto redirect URI (register it in the Suunto API Zone): ${web.ctx.suuntoRedirectUri}`);
+  if (web.ctx.events) {
+    opts.log(`MCP Events are on. Suunto notification URL (register it in the Suunto API Zone, with the same notification secret): ${web.ctx.publicUrl.href.replace(/\/+$/, "")}${SUUNTO_WEBHOOK_PATH}`);
+  }
   if (web.ctx.store.countUsers() === 0) opts.log(`No accounts yet: open ${web.ctx.publicUrl.href}signup to create the administrator account.`);
   const unreadable = web.ctx.store.countUnreadableSettings();
   if (unreadable > 0) {
