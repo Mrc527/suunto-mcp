@@ -190,6 +190,9 @@ function now(): number {
   return Date.now();
 }
 
+/** The pool rebuilds a user's services when this changes: two changes in the same millisecond must still differ. */
+const SERVICE_UPDATED = "service_updated_at = MAX(?, COALESCE(service_updated_at, 0) + 1)";
+
 type Row = Record<string, unknown>;
 
 export interface ActivityEntry {
@@ -290,9 +293,9 @@ export class Store {
     return transaction(this.db, () => {
       const res = demo
         ? this.db
-            .prepare("UPDATE users SET demo = 1, demo_read_only = 0, service_enc = NULL, suunto_needs_reconnect = 0, service_updated_at = ? WHERE id = ? AND is_admin = 0 AND demo = 0")
+            .prepare(`UPDATE users SET demo = 1, demo_read_only = 0, service_enc = NULL, suunto_needs_reconnect = 0, ${SERVICE_UPDATED} WHERE id = ? AND is_admin = 0 AND demo = 0`)
             .run(now(), id)
-        : this.db.prepare("UPDATE users SET demo = 0, demo_read_only = 0, service_updated_at = ? WHERE id = ? AND demo = 1").run(now(), id);
+        : this.db.prepare(`UPDATE users SET demo = 0, demo_read_only = 0, ${SERVICE_UPDATED} WHERE id = ? AND demo = 1`).run(now(), id);
       if (demo && Number(res.changes) === 1) {
         this.db.prepare("DELETE FROM suunto_oauth_states WHERE user_id = ?").run(id);
         // A demo account is shared sample data: no e-mail goes to it, so its live links are
@@ -459,7 +462,7 @@ export class Store {
   saveSuuntoSettings(userId: string, settings: SuuntoAccountSettings | undefined): void {
     const enc = settings ? this.box.seal(JSON.stringify(settings), userId) : null;
     this.db
-      .prepare("UPDATE users SET service_enc = ?, service_updated_at = ?, suunto_needs_reconnect = 0 WHERE id = ? AND (demo = 0 OR ? IS NULL)")
+      .prepare(`UPDATE users SET service_enc = ?, ${SERVICE_UPDATED}, suunto_needs_reconnect = 0 WHERE id = ? AND (demo = 0 OR ? IS NULL)`)
       .run(enc, now(), userId, enc);
   }
 
@@ -501,7 +504,7 @@ export class Store {
       const next: SuuntoAccountSettings = { ...settings, units: prefs.units, readOnly: prefs.readOnly };
       if (prefs.timeZone === null) delete next.timeZone;
       else if (prefs.timeZone) next.timeZone = prefs.timeZone;
-      this.db.prepare("UPDATE users SET service_enc = ?, service_updated_at = ? WHERE id = ?").run(this.box.seal(JSON.stringify(next), userId), now(), userId);
+      this.db.prepare(`UPDATE users SET service_enc = ?, ${SERVICE_UPDATED} WHERE id = ?`).run(this.box.seal(JSON.stringify(next), userId), now(), userId);
       return true;
     });
   }
