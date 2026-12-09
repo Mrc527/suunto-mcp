@@ -103,7 +103,7 @@ The server needs outbound HTTPS to:
 - Your SMTP server, only if you want e-mails about access requests and welcome e-mails to approved people.
 - With [MCP Events](#mcp-events) on: the callback addresses the AI apps subscribe with (https, public IP addresses only).
 
-It needs no other outbound access. Suunto needs to reach the server only for [MCP Events](#mcp-events), which are off by default: it then posts its notifications about new workouts to `/suunto/webhook`. Otherwise only the browser redirect back to `/suunto/callback` is used.
+It needs no other outbound access. Suunto needs to reach the server only for [MCP Events](#mcp-events), which are off by default: it then posts its notifications about new workouts, sleep, recovery, 24/7 activity and routes to `/suunto/webhook`. Otherwise only the browser redirect back to `/suunto/callback` is used.
 
 If no administrator is configured (both `ADMIN_EMAIL` and `ADMIN_PASSWORD`), the first person who signs up becomes the administrator. After that, the server works by approval: other people can **request access** (with an optional message), and an administrator approves or rejects each request on the admin page. You can switch to invite codes only, open sign-up or closed sign-up there.
 
@@ -392,17 +392,27 @@ Users can see and revoke connected apps, and a log of recent tool calls, under *
 
 ### MCP Events
 
-Optional, off by default. The server implements the [MCP Events extension](https://modelcontextprotocol.io/extensions/events) (`io.modelcontextprotocol/events`) with webhook delivery, the mode ChatGPT supports. An AI app that supports it can subscribe to `workout.created`, optionally for one sport (`{"sport": "dive"}`), and receives a signed POST shortly after a new workout reaches the Suunto App. For example, ChatGPT can then log each new dive or write a short debrief of each run without being asked.
+Optional, off by default. The server implements the [MCP Events extension](https://modelcontextprotocol.io/extensions/events) (`io.modelcontextprotocol/events`) with webhook delivery, the mode ChatGPT supports. An AI app that supports it can subscribe to these events, and receives a signed POST shortly after the data reaches the Suunto App:
+
+| Event | When |
+| --- | --- |
+| `workout.created` | A new workout. Optionally for one sport (`{"sport": "dive"}`). |
+| `sleep.created` | A sleep (a night or a nap). |
+| `recovery.created` | New recovery samples (balance and stress state). |
+| `daily_activity.created` | New 24/7 samples (heart rate, steps, energy). |
+| `route.saved` | A route was created or changed in the Suunto App. |
+
+For example, ChatGPT can then log each new dive, write a short debrief of each run, or comment on last night's sleep without being asked.
 
 To turn it on:
 
-1. In the Suunto API Zone, register the notification URL `https://<DOMAIN>/suunto/webhook` and a notification secret for your app. The server writes the URL to its log at startup.
+1. In the Suunto API Zone (your [profile](https://apizone.suunto.com/profile), OAuth settings, Notifications), enter `https://<DOMAIN>/suunto/webhook` as the workout notification URL (not the "legacy form data" one) and, for the other events, as the route, 247 activity, 247 sleep and 247 recovery notification URLs; then set a notification secret. The server writes the URL to its log at startup.
 2. Set `SUUNTO_WEBHOOK_SECRET` to the same secret (in `.env` next to the compose file) and run `docker compose up -d`. The server then advertises the extension to AI apps, and the privacy page describes it.
 
 How it works:
 
-- Suunto's notification must carry the HMAC-SHA256 of its body with the secret (header `X-HMAC-SHA256-Signature`), or it is refused with 401. It is answered at once. The server reads both forms of notification: JSON with `type` `WORKOUT_CREATED`, `username` and the `workout`, and the older `username` with `workoutid`. When the workout is not included, the server reads it from Suunto (one call).
-- A delivery carries `eventId` (the workout key, the same for each repetition of the event) and a short summary: `workout_key`, `sport`, `activity_id`, `start`, `duration_s` and `distance_km`. It never carries the workout's name or description. The app reads the rest with `suunto_get_workout`.
+- Suunto's notification must carry the HMAC-SHA256 of its body with the secret (header `X-HMAC-SHA256-Signature`), or it is refused with 401. It is answered at once. The server reads the JSON notifications `WORKOUT_CREATED` (with `username` and the `workout`), `SUUNTO_247_SLEEP_CREATED`, `SUUNTO_247_RECOVERY_CREATED` and `SUUNTO_247_ACTIVITY_CREATED` (with `samples`) and `ROUTE_CREATED` (with `route`), and the older workout form with `username` and `workoutid`. Other notifications are answered and ignored. When a workout is not included, the server reads it from Suunto (one call); the other events are made from the notification alone.
+- A delivery carries `eventId`, the same for each repetition of the event: the workout key, `sleep-` and Suunto's sleep id, `recovery-` or `activity-` and the times of the first and last sample, or `route-`, the route id and its change time. Its `data` is a short summary, described by the event's `payloadSchema` in `events/list`: for a workout `workout_key`, `sport`, `activity_id`, `start`, `duration_s` and `distance_km`; for a sleep the fields of `suunto_sleep`; for recovery the newest balance and stress state and up to 144 samples; for 24/7 activity up to 48 hours of hourly heart rate, steps, energy, SpO2 and HRV (only the samples of that sync); for a route `route_id`, `sports`, `distance_km`, its times and `watch_enabled`. It never carries a name or description the user typed, or a position. The app reads the rest with the tools.
 - Deliveries are signed as [Standard Webhooks](https://www.standardwebhooks.com) with the app's secret (`webhook-id`, `webhook-timestamp`, `webhook-signature`, and `X-MCP-Subscription-Id`). They go only over https to public IP addresses, with no redirects. A delivery that fails is tried again after 30 seconds, 2 minutes and 10 minutes, then dropped; after 410 or 413 it is not tried again. Deliveries wait only in memory: those not yet sent at a restart are lost.
 - Before it subscribes, the server checks the callback: it posts a signed challenge that the callback must echo. A callback verified for an account is checked again after 24 hours. An account gets at most 10 checks in 10 minutes, and the server runs at most 4 at a time.
 - A subscription lasts 24 hours unless the app asks for another time, at least 5 minutes and at most 7 days. Apps renew it before then. An account has at most 20 subscriptions. They survive restarts. Revoking the app, or disabling the account, ends its subscriptions (at the next delivery, or within the hour). Demo accounts get no events.
@@ -461,7 +471,7 @@ Environment variables for `--web`:
 | `SUUNTO_CLIENT_SECRET` | (none) | The client secret of that app. `SUUNTO_CLIENT_SECRET_FILE` reads it from a file. |
 | `SUUNTO_SUBSCRIPTION_KEY` | (none) | The subscription key of your API subscription (sent as `Ocp-Apim-Subscription-Key`). `SUUNTO_SUBSCRIPTION_KEY_FILE` reads it from a file. Set all three Suunto keys or none: with only some of them the server does not start. Without them it starts, demo accounts work, and real accounts cannot connect Suunto. |
 | `SUUNTO_REDIRECT_URI` | `PUBLIC_URL/suunto/callback` | Where Suunto sends users back after they allow access. It must be registered as the redirect URI of the app in the API Zone. Usually leave it empty. A value must be on the address of `PUBLIC_URL` (same scheme, host and port: the browser sends the sign-in cookie only there), with the path `/suunto/callback` below the path of `PUBLIC_URL`, and use `https` (plain `http` only on localhost); otherwise the server does not start. |
-| `SUUNTO_WEBHOOK_SECRET` | (none) | A secret: the notification secret of your app in the Suunto API Zone (`SUUNTO_WEBHOOK_SECRET_FILE` also works). With it, [MCP Events](#mcp-events) are on: Suunto reports new workouts at `/suunto/webhook`, and AI apps can subscribe to them. |
+| `SUUNTO_WEBHOOK_SECRET` | (none) | A secret: the notification secret of your app in the Suunto API Zone (`SUUNTO_WEBHOOK_SECRET_FILE` also works). With it, [MCP Events](#mcp-events) are on: Suunto reports new workouts, sleep, recovery, 24/7 activity and routes at `/suunto/webhook`, and AI apps can subscribe to them. |
 | `SUUNTO_CALLS_PER_MINUTE` | `10` | Suunto requests of the whole server in any 60 seconds; `0` = no limit. See [Call limits](#call-limits). Raise it after Suunto accepts the Production subscription. |
 | `SUUNTO_CALLS_PER_USER_PER_DAY` | `100` | Suunto requests of one user per day (UTC); `0` = no limit. See [Call limits](#call-limits). Raise it after Suunto accepts the Production subscription. |
 | `SUUNTO_CALLS_PER_USER_PER_WEEK` | `100` | Suunto requests of one user in any 7 days; `0` = no limit. See [Call limits](#call-limits). Raise it after Suunto accepts the Production subscription. |
@@ -519,7 +529,7 @@ To stay within Suunto's call limits, each real account has a small cache of rece
 | Suunto tokens | Encrypted with AES-256-GCM (key in `MASTER_KEY` or `DATA_DIR/master.key`), tied to your account. A new refresh token replaces the old one. | In memory, or in the file `SUUNTO_TOKEN_CACHE` (mode 0600) if you set it. |
 | Suunto app keys | Only in the server environment, set by the operator. Never shown, not even on the admin page. | Where you put them (environment variables or files). |
 | Other Suunto details | Your Suunto username, units, read-only setting and time zone, and when you connected (all encrypted with the tokens). | Nothing. |
-| Workouts, heart rate, sleep, recovery, routes | Never saved to disk or to the database. They pass between Suunto and your AI app; recent answers stay in the server's memory for 2 to 30 minutes (the cache above) and are gone after a restart. With [MCP Events](#mcp-events), the summary of a new workout stays in memory until it is delivered or dropped (within 15 minutes), and its key for a day so the same workout is not sent twice. | The same: memory only. |
+| Workouts, heart rate, sleep, recovery, routes | Never saved to disk or to the database. They pass between Suunto and your AI app; recent answers stay in the server's memory for 2 to 30 minutes (the cache above) and are gone after a restart. With [MCP Events](#mcp-events), the summary of new data stays in memory until it is delivered or dropped (within 15 minutes), and its event id for a day so the same data is not sent twice. | The same: memory only. |
 | MCP Events subscriptions | Only with [MCP Events](#mcp-events) on: the event, its sport filter, the app's callback address and signing secret (encrypted), and the outcome of the last delivery, until the app ends the subscription or stops renewing it (at most 7 days). | Not available. |
 | Activity | A log of tool calls (time, app, tool, duration, success; no content), kept 90 days. The administrator sees statistics from it (the admin page's usage statistics). The time of each request sent to Suunto for you, for the call limits, kept 8 days. | Nothing (the call limits count in memory only). |
 
