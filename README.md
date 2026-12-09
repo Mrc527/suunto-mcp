@@ -42,6 +42,7 @@ What the AI can do:
   - [Call limits](#call-limits)
   - [Deploy with GitHub Actions (CI/CD)](#deploy-with-github-actions-cicd)
   - [Connect an AI app](#connect-an-ai-app)
+  - [MCP Events](#mcp-events)
   - [Start page, languages and logo](#start-page-languages-and-logo)
   - [Admin page](#admin-page)
   - [Demo account](#demo-account)
@@ -100,8 +101,9 @@ The server needs outbound HTTPS to:
 - The hosts of the AI apps' client metadata documents. When an app connects with a `client_id` URL, the server fetches that document, for example from `claude.ai` or `chatgpt.com`. If the fetch fails, built-in copies of Claude's and ChatGPT's documents are used; other apps that sign in this way cannot connect without it.
 - Its own `PUBLIC_URL`, for **Check public setup** on the admin page.
 - Your SMTP server, only if you want e-mails about access requests and welcome e-mails to approved people.
+- With [MCP Events](#mcp-events) on: the callback addresses the AI apps subscribe with (https, public IP addresses only).
 
-It needs no other outbound access. Suunto does not need to reach the server: this version uses no Suunto webhooks, only the browser redirect back to `/suunto/callback`.
+It needs no other outbound access. Suunto needs to reach the server only for [MCP Events](#mcp-events), which are off by default: it then posts its notifications about new workouts to `/suunto/webhook`. Otherwise only the browser redirect back to `/suunto/callback` is used.
 
 If no administrator is configured (both `ADMIN_EMAIL` and `ADMIN_PASSWORD`), the first person who signs up becomes the administrator. After that, the server works by approval: other people can **request access** (with an optional message), and an administrator approves or rejects each request on the admin page. You can switch to invite codes only, open sign-up or closed sign-up there.
 
@@ -116,7 +118,7 @@ The server talks to Suunto through the official **Suunto Cloud API**. Suunto giv
 5. **Check it** on the admin page: the **Suunto API** card says whether the three keys are set (it never shows them) and which redirect URI to register. Then connect your own Suunto account on the account page.
 6. **Go to production** when you are ready: subscribe to the **Production API** and fill in Suunto's content form (the app information in your API Zone profile), so that Suunto accepts the production subscription. Suunto then lists your app among the partner services in the Suunto App. Replace `SUUNTO_SUBSCRIPTION_KEY` with the key of the production subscription. The client id, the secret and the redirect URI stay the same. Then raise the server's own [call limits](#call-limits) (`SUUNTO_CALLS_PER_MINUTE` and `SUUNTO_CALLS_PER_USER_PER_DAY`) to fit the limits of the production subscription, or set them to 0 (no limit), and run `docker compose up -d`. The admin page shows the limits in use.
 
-Suunto asks partners not to poll its API. This server never polls: it only calls Suunto while a tool runs, for the user who asked, and once when a user connects Suunto (the test request), never just to show a web page. To save calls, it keeps recent answers of each real account in memory for a few minutes (see [Hosts, limits and the cache](#how-the-suunto-connection-works-and-what-is-stored)).
+Suunto asks partners not to poll its API. This server never polls: it only calls Suunto while a tool runs, for the user who asked, once when a user connects Suunto (the test request), and with [MCP Events](#mcp-events) once for a new workout that Suunto's notification does not include, never just to show a web page. To save calls, it keeps recent answers of each real account in memory for a few minutes (see [Hosts, limits and the cache](#how-the-suunto-connection-works-and-what-is-stored)).
 
 If you move the server to another host name, register the new redirect URI `https://NEW-DOMAIN/suunto/callback` in the API Zone (the form takes several redirect URIs, one per line, so the old one can stay while you move). `SUUNTO_REDIRECT_URI` cannot point anywhere else: it must be on the host of `PUBLIC_URL`, with the path `/suunto/callback`.
 
@@ -388,6 +390,24 @@ The account page has a **Connect your AI app** section with one-click links and 
 
 Users can see and revoke connected apps, and a log of recent tool calls, under **Connected apps**.
 
+### MCP Events
+
+Optional, off by default. The server implements the [MCP Events extension](https://modelcontextprotocol.io/extensions/events) (`io.modelcontextprotocol/events`) with webhook delivery, the mode ChatGPT supports. An AI app that supports it can subscribe to `workout.created`, optionally for one sport (`{"sport": "dive"}`), and receives a signed POST shortly after a new workout reaches the Suunto App. For example, ChatGPT can then log each new dive or write a short debrief of each run without being asked.
+
+To turn it on:
+
+1. In the Suunto API Zone, register the notification URL `https://<DOMAIN>/suunto/webhook` and a notification secret for your app. The server writes the URL to its log at startup.
+2. Set `SUUNTO_WEBHOOK_SECRET` to the same secret (in `.env` next to the compose file) and run `docker compose up -d`. The server then advertises the extension to AI apps, and the privacy page describes it.
+
+How it works:
+
+- Suunto's notification must carry the HMAC-SHA256 of its body with the secret (header `X-HMAC-SHA256-Signature`), or it is refused with 401. It is answered at once. The server reads both forms of notification: JSON with `type` `WORKOUT_CREATED`, `username` and the `workout`, and the older `username` with `workoutid`. When the workout is not included, the server reads it from Suunto (one call).
+- A delivery carries `eventId` (the workout key, the same for each repetition of the event) and a short summary: `workout_key`, `sport`, `activity_id`, `start`, `duration_s` and `distance_km`. It never carries the workout's name or description. The app reads the rest with `suunto_get_workout`.
+- Deliveries are signed as [Standard Webhooks](https://www.standardwebhooks.com) with the app's secret (`webhook-id`, `webhook-timestamp`, `webhook-signature`, and `X-MCP-Subscription-Id`). They go only over https to public IP addresses, with no redirects. A delivery that fails is tried again after 30 seconds, 2 minutes and 10 minutes, then dropped; after 410 or 413 it is not tried again. Deliveries wait only in memory: those not yet sent at a restart are lost.
+- Before it subscribes, the server checks the callback: it posts a signed challenge that the callback must echo. A callback verified for an account is checked again after 24 hours. An account gets at most 10 checks in 10 minutes, and the server runs at most 4 at a time.
+- A subscription lasts 24 hours unless the app asks for another time, at least 5 minutes and at most 7 days. Apps renew it before then. An account has at most 20 subscriptions. They survive restarts. Revoking the app, or disabling the account, ends its subscriptions (at the next delivery, or within the hour). Demo accounts get no events.
+- ChatGPT follows the draft that came before the specification, and the two differ. The server advertises both `capabilities.extensions["io.modelcontextprotocol/events"]` (specification) and `capabilities.events` (ChatGPT). It recognizes ChatGPT by where its sign-in returns, as the consent page does, never by the name an app gives itself. For ChatGPT's subscriptions it follows OpenAI's guide: `webhook-id` is the event's `eventId`, and there are no control envelopes. Every other app gets the specification: a `webhook-id` of the server's own, and a signed `terminated` envelope when the server ends a subscription because the app's access was revoked or the account is no longer active.
+
 ### Start page, languages and logo
 
 - The **start page** (`/`) explains the service before sign-in: what it can do, example requests, how to connect, privacy and security, and an FAQ. Signed-in people go straight to their account.
@@ -441,6 +461,7 @@ Environment variables for `--web`:
 | `SUUNTO_CLIENT_SECRET` | (none) | The client secret of that app. `SUUNTO_CLIENT_SECRET_FILE` reads it from a file. |
 | `SUUNTO_SUBSCRIPTION_KEY` | (none) | The subscription key of your API subscription (sent as `Ocp-Apim-Subscription-Key`). `SUUNTO_SUBSCRIPTION_KEY_FILE` reads it from a file. Set all three Suunto keys or none: with only some of them the server does not start. Without them it starts, demo accounts work, and real accounts cannot connect Suunto. |
 | `SUUNTO_REDIRECT_URI` | `PUBLIC_URL/suunto/callback` | Where Suunto sends users back after they allow access. It must be registered as the redirect URI of the app in the API Zone. Usually leave it empty. A value must be on the address of `PUBLIC_URL` (same scheme, host and port: the browser sends the sign-in cookie only there), with the path `/suunto/callback` below the path of `PUBLIC_URL`, and use `https` (plain `http` only on localhost); otherwise the server does not start. |
+| `SUUNTO_WEBHOOK_SECRET` | (none) | A secret: the notification secret of your app in the Suunto API Zone (`SUUNTO_WEBHOOK_SECRET_FILE` also works). With it, [MCP Events](#mcp-events) are on: Suunto reports new workouts at `/suunto/webhook`, and AI apps can subscribe to them. |
 | `SUUNTO_CALLS_PER_MINUTE` | `10` | Suunto requests of the whole server in any 60 seconds; `0` = no limit. See [Call limits](#call-limits). Raise it after Suunto accepts the Production subscription. |
 | `SUUNTO_CALLS_PER_USER_PER_DAY` | `100` | Suunto requests of one user per day (UTC); `0` = no limit. See [Call limits](#call-limits). Raise it after Suunto accepts the Production subscription. |
 | `SUUNTO_CALLS_PER_USER_PER_WEEK` | `100` | Suunto requests of one user in any 7 days; `0` = no limit. See [Call limits](#call-limits). Raise it after Suunto accepts the Production subscription. |
@@ -498,7 +519,8 @@ To stay within Suunto's call limits, each real account has a small cache of rece
 | Suunto tokens | Encrypted with AES-256-GCM (key in `MASTER_KEY` or `DATA_DIR/master.key`), tied to your account. A new refresh token replaces the old one. | In memory, or in the file `SUUNTO_TOKEN_CACHE` (mode 0600) if you set it. |
 | Suunto app keys | Only in the server environment, set by the operator. Never shown, not even on the admin page. | Where you put them (environment variables or files). |
 | Other Suunto details | Your Suunto username, units, read-only setting and time zone, and when you connected (all encrypted with the tokens). | Nothing. |
-| Workouts, heart rate, sleep, recovery, routes | Never saved to disk or to the database. They pass between Suunto and your AI app; recent answers stay in the server's memory for 2 to 30 minutes (the cache above) and are gone after a restart. | The same: memory only. |
+| Workouts, heart rate, sleep, recovery, routes | Never saved to disk or to the database. They pass between Suunto and your AI app; recent answers stay in the server's memory for 2 to 30 minutes (the cache above) and are gone after a restart. With [MCP Events](#mcp-events), the summary of a new workout stays in memory until it is delivered or dropped (within 15 minutes), and its key for a day so the same workout is not sent twice. | The same: memory only. |
+| MCP Events subscriptions | Only with [MCP Events](#mcp-events) on: the event, its sport filter, the app's callback address and signing secret (encrypted), and the outcome of the last delivery, until the app ends the subscription or stops renewing it (at most 7 days). | Not available. |
 | Activity | A log of tool calls (time, app, tool, duration, success; no content), kept 90 days. The administrator sees statistics from it (the admin page's usage statistics). The time of each request sent to Suunto for you, for the call limits, kept 8 days. | Nothing (the call limits count in memory only). |
 
 ## Local mode (single user)

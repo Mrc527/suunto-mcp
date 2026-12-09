@@ -64,6 +64,8 @@ services:
       MATOMO_TOKEN: ${MATOMO_TOKEN:-}
       # true sends the sign-in email address as Matomo User ID (signed-in pages, MCP events).
       MATOMO_USER_ID: ${MATOMO_USER_ID:-}
+      # Optional secret: the Suunto notification secret; with it, MCP Events are on.
+      SUUNTO_WEBHOOK_SECRET: ${SUUNTO_WEBHOOK_SECRET:-}
     # No port is published on this machine. Your reverse proxy reaches the service in one of
     # these ways (setup-server.sh writes the matching compose.override.yml):
     #   - a proxy in Docker (Traefik, ...): on a Docker network shared with it, at suunto-mcp:3000;

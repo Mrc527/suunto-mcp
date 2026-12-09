@@ -105,7 +105,7 @@ export function legalRoutes(ctx: WebContext): Router {
           "legal.privacy.data.log",
         )}`,
       },
-      { id: "content", title: "legal.privacy.content.title", body: html`${p("legal.privacy.content.text")}${p("legal.privacy.content.sent")}` },
+      { id: "content", title: "legal.privacy.content.title", body: html`${p("legal.privacy.content.text")}${p("legal.privacy.content.sent")}${ctx.events ? p("legal.privacy.content.events") : ""}` },
       {
         id: "legal-bases",
         title: "legal.privacy.bases.title",

@@ -7,7 +7,7 @@
  */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ActivityBackend, ListWorkoutsQuery } from "../../src/activity/types.js";
 import { createWebApp, type WebApp } from "../../src/web/server.js";
 import type { SuuntoAccountSettings } from "../../src/web/store.js";
@@ -155,6 +155,18 @@ describe("a session of an older Suunto connection", () => {
     expect((await backend().listWorkouts(fresh())).payload).toHaveLength(1);
     expect(user().suuntoNeedsReconnect).toBe(false);
     expect(store().getSuuntoSettings(userId)!.connectedAt).toBe(500);
+  });
+
+  it("gives a connection saved in the same millisecond as the one before its own session", () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    try {
+      store().saveSuuntoSettings(userId, storedConnection(4_000));
+      const before = backend();
+      store().saveSuuntoSettings(userId, storedConnection(5_000));
+      expect(backend()).not.toBe(before);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("does not save tokens from Suunto over a new connection", async () => {

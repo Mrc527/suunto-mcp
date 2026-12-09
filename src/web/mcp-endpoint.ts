@@ -133,9 +133,9 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined, requestInfo: Req
     // during outages. The user's Suunto session decides (it tries again after a cool-down) and
     // answers "Your Suunto connection expired. Connect Suunto again at <url>/account."
     const userCtx = ctx.pool.get(user);
-    if (!userCtx) return setupServer(ctx, site, user, auth.extra?.clientIp, caller, ctx.suuntoKeys ? { kind: "not_connected" } : { kind: "not_configured" });
+    if (!userCtx) return withEvents(ctx, setupServer(ctx, site, user, auth.extra?.clientIp, caller, ctx.suuntoKeys ? { kind: "not_connected" } : { kind: "not_configured" }), user, auth);
     const accountUrl = `${issuerOf(ctx.publicUrl)}/account`;
-    return createMcpServer(userCtx.config, userCtx.services, ctx.log, {
+    const server = createMcpServer(userCtx.config, userCtx.services, ctx.log, {
       ...branding(site),
       // A shutdown waits a moment for running tool calls (a token refresh saves its tokens).
       beforeToolCall: () => ctx.pool.begin(),
@@ -154,9 +154,28 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined, requestInfo: Req
           (user.suuntoNeedsReconnect ? `\nSuunto refused the stored sign-in of this account: if tool calls fail, ask the user to connect Suunto again at ${accountUrl}.` : ""),
       ...(user.demo ? { accountInfo: { demo_account: DEMO_NOTICE } } : {}),
     });
+    return withEvents(ctx, server, user, auth);
   } catch (error) {
-    return setupServer(ctx, site, user, auth.extra?.clientIp, caller, { kind: "unusable", detail: (error as Error).message });
+    return withEvents(ctx, setupServer(ctx, site, user, auth.extra?.clientIp, caller, { kind: "unusable", detail: (error as Error).message }), user, auth);
   }
+}
+
+/**
+ * MCP Events, when the operator turned them on, for real accounts (demo accounts have no Suunto
+ * to tell them about new workouts). Also while Suunto is not connected: AI apps keep the
+ * capabilities they saw, and events start once it is.
+ */
+function withEvents(ctx: WebContext, server: McpServer, user: User, auth: AuthInfo): McpServer {
+  const family = auth.extra?.tokenFamily;
+  if (!ctx.events || user.demo || typeof family !== "string") return server;
+  ctx.events.install(server, user, { tokenFamily: family, ...(auth.clientId ? { clientId: auth.clientId } : {}) }, (method, ok, ms) => {
+    try {
+      ctx.live.publish(user.id, ctx.store.logActivity(user.id, method, ok, ms, auth.clientId));
+    } catch {
+      // Activity logging must never break an answer.
+    }
+  });
+  return server;
 }
 
 /** JSON-RPC messages accepted in one batch. */
