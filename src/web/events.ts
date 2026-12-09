@@ -1,7 +1,7 @@
 /**
  * MCP Events (extension io.modelcontextprotocol/events), webhook delivery: AI apps subscribe to
- * `workout.created`, Suunto tells this server about new workouts (suunto-webhook.ts), and each
- * matching subscription gets a signed POST at the address the app gave.
+ * `workout.created` and the events of event-types.ts, Suunto tells this server about new data
+ * (suunto-webhook.ts), and each matching subscription gets a signed POST at the address the app gave.
  */
 
 import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
@@ -13,6 +13,7 @@ import { activityIdsFor } from "../suunto/activities.js";
 import { redactForLog } from "../util/errors.js";
 import type { ServicePool } from "./accounts.js";
 import type { EventDialect, EventStore, EventSubscription } from "./event-store.js";
+import { DATA_EVENTS, eventNameOf, type BuiltEvent, type DataNotice } from "./event-types.js";
 import { identifyApp } from "./known-apps.js";
 import type { Store, SuuntoAccountSettings, User } from "./store.js";
 import { messageId, statusProblem, webhookHeaders, webhookSecretBytes, webhookSender, WebhookError, type DeliveryProblem, type WebhookSender } from "./webhooks.js";
@@ -37,11 +38,14 @@ const MAX_WAITING_VERIFICATIONS = 16;
 /** Waits before the 2nd, 3rd and 4th attempt; then the event is given up (about 12 minutes in all). */
 export const RETRY_DELAYS_MS: readonly number[] = [30_000, 120_000, 600_000];
 const DELIVERY_BATCH = 5;
-/** Events waiting in memory at most, and as many notices that a subscription ended; more are dropped. */
+/** Events of one name waiting in memory at most, and as many notices that a subscription ended; more are dropped. */
 export const MAX_QUEUED = 1000;
-/** A workout reported again within this time is not sent again (Suunto repeats a notice it thinks failed). */
+/** An event reported again within this time is not sent again (Suunto repeats a notice it thinks failed). */
 export const DEDUPE_MS = 86_400_000;
+/** Event ids remembered per event name at most. */
 const MAX_REMEMBERED = 10_000;
+/** The delivery name of the notice that a subscription ended. */
+const TERMINATED = "terminated";
 /** close() waits this long for deliveries in flight. */
 const CLOSE_WAIT_MS = 2_000;
 
@@ -56,7 +60,7 @@ const CALLBACK_ENDPOINT_ERROR = -32027;
 const SPORT_DOC =
   "Only workouts of this sport: an activity name (for example Running, Trail running, Cycling, Scuba diving) or a word such as run, bike, swim, ski, hike or dive. Leave it out for every workout.";
 
-/** The one event type this server offers (events/list). */
+/** The workout event (events/list); the others are in event-types.ts. */
 export const WORKOUT_CREATED_EVENT = {
   name: WORKOUT_CREATED,
   title: "New workout",
@@ -106,12 +110,16 @@ export interface McpEventsOptions {
   retryDelaysMs?: readonly number[];
   /** Verifications per account in 10 minutes (tests; default VERIFY_LIMIT). */
   verifyLimit?: number;
+  /** Event ids remembered per event name (tests; default MAX_REMEMBERED). */
+  rememberLimit?: number;
   now?: () => number;
 }
 
 /** One event for one subscription, waiting in memory: workout data is never written to the database. */
 interface Delivery {
   subscriptionId: string;
+  /** The event's name, for the log. */
+  name: string;
   webhookId: string;
   body: string;
   attempts: number;
@@ -162,11 +170,14 @@ export function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-/** The subscription arguments of workout.created, checked against its inputSchema. */
-function readArguments(raw: unknown): Record<string, unknown> {
+/** The subscription arguments of an event, checked against its inputSchema. */
+function readArguments(name: string, raw: unknown): Record<string, unknown> {
   if (raw === undefined || raw === null) return {};
   if (!isObject(raw)) throw invalid("arguments must be an object");
-  for (const key of Object.keys(raw)) if (key !== "sport") throw invalid(`Unknown argument: ${JSON.stringify(key.slice(0, 40))}. ${WORKOUT_CREATED} takes only sport.`);
+  const allowed = name === WORKOUT_CREATED ? ["sport"] : [];
+  for (const key of Object.keys(raw)) {
+    if (!allowed.includes(key)) throw invalid(`Unknown argument: ${JSON.stringify(key.slice(0, 40))}. ${name} takes ${allowed.length ? "only sport" : "no arguments"}.`);
+  }
   if (raw.sport !== undefined) {
     if (typeof raw.sport !== "string" || !raw.sport.trim() || raw.sport.length > 100) throw invalid("sport must be a sport name");
     if (!activityIdsFor(raw.sport).length) throw invalid(`Unknown sport ${JSON.stringify(raw.sport)}. ${SPORT_DOC}`);
@@ -211,14 +222,15 @@ export class McpEvents {
   private readonly send: WebhookSender;
   private readonly retryDelays: readonly number[];
   private readonly verifyLimit: number;
+  private readonly rememberLimit: number;
   private readonly now: () => number;
   /** Verification requests per account, for the rate limit. */
   private readonly verifications = new Map<string, number[]>();
   private verifying = 0;
   private readonly verifyWaiters: (() => void)[] = [];
   private readonly queue: Delivery[] = [];
-  /** `subscription id + workout key` → when it was queued, oldest first. */
-  private readonly seen = new Map<string, number>();
+  /** Per event name (frequent 24/7 events must not push out workouts): `subscription id + eventId` → when it was queued, oldest first. */
+  private readonly seen = new Map<string, Map<string, number>>();
   private timer: NodeJS.Timeout | undefined;
   private draining: Promise<void> | undefined;
   private again = false;
@@ -229,6 +241,7 @@ export class McpEvents {
     this.send = opts.send ?? webhookSender({ allowPrivate: !!opts.allowPrivateCallbacks });
     this.retryDelays = opts.retryDelaysMs ?? RETRY_DELAYS_MS;
     this.verifyLimit = opts.verifyLimit ?? VERIFY_LIMIT;
+    this.rememberLimit = opts.rememberLimit ?? MAX_REMEMBERED;
     this.now = opts.now ?? Date.now;
   }
 
@@ -237,7 +250,8 @@ export class McpEvents {
     // `extensions` per the extension's specification; `events` for ChatGPT, which follows the earlier draft.
     server.server.registerCapabilities({ extensions: { [EVENTS_EXTENSION]: {} }, events: {} } as ServerCapabilities);
     const params = z.looseObject({});
-    server.server.setRequestHandler("events/list", { params: params.optional() }, async () => ({ resultType: "complete", events: [WORKOUT_CREATED_EVENT] }));
+    const events = [WORKOUT_CREATED_EVENT, ...[...DATA_EVENTS.values()].map((t) => t.definition)];
+    server.server.setRequestHandler("events/list", { params: params.optional() }, async () => ({ resultType: "complete", events }));
     server.server.setRequestHandler("events/subscribe", { params }, (p) => this.timed("events/subscribe", onCall, () => this.subscribe(user, app, p)));
     server.server.setRequestHandler("events/unsubscribe", { params }, (p) => this.timed("events/unsubscribe", onCall, () => this.unsubscribe(user, p)));
   }
@@ -283,9 +297,9 @@ export class McpEvents {
 
   private async subscribe(user: User, app: { tokenFamily: string; clientId?: string }, raw: Record<string, unknown>): Promise<Record<string, unknown>> {
     if (typeof raw.name !== "string") throw invalid("name must be a string");
-    if (raw.name !== WORKOUT_CREATED) throw protocolError(NOT_FOUND, `Unknown event ${JSON.stringify(raw.name.slice(0, 80))}`, { kind: "event" });
+    if (raw.name !== WORKOUT_CREATED && !DATA_EVENTS.has(raw.name)) throw protocolError(NOT_FOUND, `Unknown event ${JSON.stringify(raw.name.slice(0, 80))}`, { kind: "event" });
     const name = raw.name;
-    const args = readArguments(raw.arguments);
+    const args = readArguments(name, raw.arguments);
     const url = this.readCallback(raw.delivery);
     const secret = (raw.delivery as Record<string, unknown>).secret;
     const secretBytes = webhookSecretBytes(secret);
@@ -427,7 +441,31 @@ export class McpEvents {
       // eventId is Suunto's workout key: the same workout is one event, however often Suunto reports it.
       const body = JSON.stringify({ eventId: notice.workoutKey, name: WORKOUT_CREATED, timestamp: new Date(now).toISOString(), data: payloadOf(summary), cursor: null });
       for (const sub of subscriptions) {
-        if (matchesSport(sub.arguments, summary.activity_id) && this.enqueue(sub, notice.workoutKey, body, now)) queued++;
+        if (matchesSport(sub.arguments, summary.activity_id) && this.enqueue(sub, WORKOUT_CREATED, notice.workoutKey, body, now)) queued++;
+      }
+    }
+    if (queued) this.wake();
+    return queued;
+  }
+
+  /** Queues the events of a sleep, recovery, 24/7 or route notification for every matching subscription. Returns how many. */
+  dataSynced(notice: DataNotice): number {
+    const name = eventNameOf(notice.kind);
+    const type = DATA_EVENTS.get(name)!;
+    let queued = 0;
+    for (const userId of this.opts.events.subscribedUsers(this.now())) {
+      if (this.closed) return queued;
+      const subscriptions = this.opts.events.live(userId, name, this.now());
+      if (!subscriptions.length) continue;
+      const user = this.opts.store.getUser(userId);
+      if (!user || user.disabled || user.demo) continue;
+      const settings = this.opts.store.getSuuntoSettings(userId);
+      if (!settings || settings.username !== notice.username) continue;
+      const built: BuiltEvent[] = type.build(notice, settings.timeZone ?? this.opts.store.getSettings().defaultTimeZone);
+      const now = this.now();
+      for (const event of built) {
+        const body = JSON.stringify({ eventId: event.eventId, name, timestamp: new Date(now).toISOString(), data: event.data, cursor: null });
+        for (const sub of subscriptions) if (this.enqueue(sub, name, event.eventId, body, now)) queued++;
       }
     }
     if (queued) this.wake();
@@ -451,21 +489,23 @@ export class McpEvents {
   }
 
   /** Queues one event; false when it was queued for this subscription recently, or the queue is full. */
-  private enqueue(sub: EventSubscription, workoutKey: string, body: string, now: number): boolean {
-    for (const [key, at] of this.seen) {
-      if (at > now - DEDUPE_MS && this.seen.size <= MAX_REMEMBERED) break;
-      this.seen.delete(key);
+  private enqueue(sub: EventSubscription, name: string, eventId: string, body: string, now: number): boolean {
+    let seen = this.seen.get(name);
+    if (!seen) this.seen.set(name, (seen = new Map()));
+    for (const [key, at] of seen) {
+      if (at > now - DEDUPE_MS && seen.size <= this.rememberLimit) break;
+      seen.delete(key);
     }
-    const key = `${sub.id}\n${workoutKey}`;
-    if (this.seen.has(key)) return false;
-    if (this.queued(false) >= MAX_QUEUED) {
-      this.opts.log("MCP events: the delivery queue is full; a new event was dropped");
+    const key = `${sub.id}\n${eventId}`;
+    if (seen.has(key)) return false;
+    if (this.queued(name) >= MAX_QUEUED) {
+      this.opts.log(`MCP events: the delivery queue is full; a new ${name} event was dropped`);
       return false;
     }
-    this.seen.set(key, now);
+    seen.set(key, now);
     // The specification wants a webhook-id of the server's own (several subscriptions can share a receiver); ChatGPT wants the eventId.
-    const webhookId = sub.dialect === "chatgpt" ? workoutKey : messageId();
-    this.queue.push({ subscriptionId: sub.id, webhookId, body, attempts: 0, dueAt: now, sending: false });
+    const webhookId = sub.dialect === "chatgpt" ? eventId : messageId();
+    this.queue.push({ subscriptionId: sub.id, name, webhookId, body, attempts: 0, dueAt: now, sending: false });
     return true;
   }
 
@@ -479,12 +519,12 @@ export class McpEvents {
     this.opts.log(`MCP events: a subscription ended (${reason})`);
     if (sub.dialect !== "spec" || this.closed) return;
     // Counted apart from events, so neither crowds out the other (subscriptions can be made and ended again and again).
-    if (this.queued(true) >= MAX_QUEUED) {
+    if (this.queued(TERMINATED) >= MAX_QUEUED) {
       this.opts.log("MCP events: the delivery queue is full; the notice that a subscription ended was dropped");
       return;
     }
     const body = JSON.stringify({ type: "terminated", error: { code: FORBIDDEN, message: "Forbidden", data: { reason } } });
-    this.queue.push({ subscriptionId: sub.id, webhookId: messageId("terminated"), body, attempts: 0, dueAt: this.now(), sending: false, ended: { url: sub.url, secrets: sub.secrets } });
+    this.queue.push({ subscriptionId: sub.id, name: TERMINATED, webhookId: messageId("terminated"), body, attempts: 0, dueAt: this.now(), sending: false, ended: { url: sub.url, secrets: sub.secrets } });
     this.wake();
   }
 
@@ -508,10 +548,10 @@ export class McpEvents {
     });
   }
 
-  /** Queued notices that a subscription ended (`true`), or queued events. */
-  private queued(notices: boolean): number {
+  /** Deliveries of one event name (or of the notices that a subscription ended) waiting. */
+  private queued(name: string): number {
     let n = 0;
-    for (const d of this.queue) if (!!d.ended === notices) n++;
+    for (const d of this.queue) if (d.name === name) n++;
     return n;
   }
 
@@ -566,7 +606,7 @@ export class McpEvents {
         target = { url: sub.url, secrets: sub.secrets, sub };
       }
       const host = hostOf(target.url);
-      const what = d.ended ? "the end of a subscription" : WORKOUT_CREATED;
+      const what = d.ended ? "the end of a subscription" : d.name;
       const secrets = target.secrets.map(webhookSecretBytes).filter((s): s is Buffer => !!s);
       let status: number | undefined;
       let problem: DeliveryProblem | undefined;

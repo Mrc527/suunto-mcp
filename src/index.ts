@@ -42,7 +42,7 @@ Usage:
                                      addresses) also reports
                                      the use of the MCP endpoint; MATOMO_USER_ID=true sends the
                                      sign-in email address as Matomo User ID. MCP Events (new
-                                     workouts for AI apps): SUUNTO_WEBHOOK_SECRET.
+                                     Suunto data for AI apps): SUUNTO_WEBHOOK_SECRET.
   suunto-mcp --help | --version
 
 Suunto app keys (your app in the Suunto API Zone, https://apizone.suunto.com):

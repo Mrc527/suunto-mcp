@@ -1,14 +1,16 @@
 /**
- * Suunto's notifications about new workouts (the notification URL of the app in the Suunto API
- * Zone): checked against the notification secret, answered at once, then handed to MCP Events.
+ * Suunto's notifications about new workouts, sleep, recovery, 24/7 activity and routes (the
+ * notification URLs of the app in the Suunto API Zone): checked against the notification secret,
+ * answered at once, then handed to MCP Events.
  */
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import express, { type Router } from "express";
 import { WORKOUT_KEY } from "../activity/service.js";
-import type { WireWorkout } from "../activity/types.js";
+import type { WireRoute, WireSample, WireWorkout } from "../activity/types.js";
 import { redactForLog } from "../util/errors.js";
 import type { McpEvents, WorkoutNotice } from "./events.js";
+import type { DataNotice } from "./event-types.js";
 
 export const SUUNTO_WEBHOOK_PATH = "/suunto/webhook";
 
@@ -28,12 +30,25 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export type SuuntoNotice = ({ kind: "workout" } & WorkoutNotice) | DataNotice;
+
+/** Samples taken from one notification at most (a day of 10-minute samples is 144). */
+const MAX_SAMPLES = 5000;
+
+const SAMPLE_KINDS: Readonly<Record<string, "sleep" | "recovery" | "daily_activity">> = {
+  SUUNTO_247_SLEEP_CREATED: "sleep",
+  SUUNTO_247_RECOVERY_CREATED: "recovery",
+  SUUNTO_247_ACTIVITY_CREATED: "daily_activity",
+};
+
 /**
- * A new workout from a notification body: JSON with `type` WORKOUT_CREATED, `username` and the
- * `workout` (with its workoutKey), or the older form with `username` and `workoutid` (JSON or a
- * form). Undefined for other notification types and anything unreadable.
+ * What a notification body reports, or undefined for unknown types and anything unreadable:
+ * - a workout: JSON with `type` WORKOUT_CREATED, `username` and the `workout` (with its
+ *   workoutKey), or the older form with `username` and `workoutid` (JSON or a form);
+ * - 24/7 sleep, recovery or activity: `type` SUUNTO_247_*_CREATED, `username` and `samples`;
+ * - a route: `type` ROUTE_CREATED (missing in Suunto's older example), `username` and `route`.
  */
-export function workoutNotice(body: Buffer): WorkoutNotice | undefined {
+export function suuntoNotice(body: Buffer): SuuntoNotice | undefined {
   const text = body.toString("utf8");
   let fields: Record<string, unknown>;
   try {
@@ -43,13 +58,22 @@ export function workoutNotice(body: Buffer): WorkoutNotice | undefined {
   } catch {
     fields = Object.fromEntries(new URLSearchParams(text));
   }
-  if (fields.type !== undefined && fields.type !== "WORKOUT_CREATED") return undefined;
   const username = fields.username;
   if (typeof username !== "string" || !username || username.length > 200) return undefined;
+  const sampleKind = typeof fields.type === "string" && Object.hasOwn(SAMPLE_KINDS, fields.type) ? SAMPLE_KINDS[fields.type] : undefined;
+  if (sampleKind) {
+    if (!Array.isArray(fields.samples)) return undefined;
+    const samples = fields.samples.slice(0, MAX_SAMPLES) as WireSample<never>[];
+    return { kind: sampleKind, username, samples };
+  }
+  if (fields.type === "ROUTE_CREATED" || (fields.type === undefined && isObject(fields.route))) {
+    return isObject(fields.route) ? { kind: "route", username, route: fields.route as WireRoute } : undefined;
+  }
+  if (fields.type !== undefined && fields.type !== "WORKOUT_CREATED") return undefined;
   const workout = isObject(fields.workout) ? (fields.workout as WireWorkout) : undefined;
   const key = workout?.workoutKey ?? fields.workoutKey ?? fields.workoutid ?? fields.workoutId;
   if (typeof key !== "string" || !WORKOUT_KEY.test(key)) return undefined;
-  return { username, workoutKey: key.toLowerCase(), ...(workout ? { workout } : {}) };
+  return { kind: "workout", username, workoutKey: key.toLowerCase(), ...(workout ? { workout } : {}) };
 }
 
 export function suuntoWebhookRoutes(events: McpEvents, secret: string, log: (m: string) => void): Router {
@@ -63,9 +87,22 @@ export function suuntoWebhookRoutes(events: McpEvents, secret: string, log: (m: 
     }
     // Suunto waits 2 seconds at most: answer first, work after.
     res.status(200).json({ status: "accepted" });
-    const notice = workoutNotice(body);
+    const notice = suuntoNotice(body);
     if (!notice) return;
-    events.workoutSynced(notice).catch((error: Error) => log(`MCP events: a Suunto notification could not be handled: ${redactForLog(error.message, [])}`));
+    const failed = (error: Error) => log(`MCP events: a Suunto notification could not be handled: ${redactForLog(error.message, [])}`);
+    if (notice.kind === "workout") {
+      const { kind: _, ...workout } = notice;
+      events.workoutSynced(workout).catch(failed);
+      return;
+    }
+    // Synchronous work: after the answer has gone out.
+    setImmediate(() => {
+      try {
+        events.dataSynced(notice);
+      } catch (error) {
+        failed(error as Error);
+      }
+    });
   });
   return r;
 }

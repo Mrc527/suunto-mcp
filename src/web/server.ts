@@ -96,7 +96,7 @@ export interface WebOptions {
   sendMatomoHit?: HitSender;
   /**
    * The notification secret of the app in the Suunto API Zone (SUUNTO_WEBHOOK_SECRET). With it,
-   * MCP Events are on: Suunto reports new workouts at /suunto/webhook and AI apps can subscribe.
+   * MCP Events are on: Suunto reports new data at /suunto/webhook and AI apps can subscribe.
    */
   suuntoWebhookSecret?: string;
   /** How MCP Events reach the apps' callbacks (tests; default: https to public addresses only). */
@@ -107,6 +107,8 @@ export interface WebOptions {
   eventRetryDelaysMs?: readonly number[];
   /** Callback verifications per account in 10 minutes (tests). */
   eventVerifyLimit?: number;
+  /** Event ids remembered per event name, against repeated notifications (tests). */
+  eventRememberLimit?: number;
   platform?: NodeJS.Platform;
   /** The commit the Docker image was built from (REVISION); /healthz reports it. */
   revision?: string;
@@ -407,6 +409,7 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
         ...(opts.allowPrivateCallbacks ? { allowPrivateCallbacks: true } : {}),
         ...(opts.eventRetryDelaysMs ? { retryDelaysMs: opts.eventRetryDelaysMs } : {}),
         ...(opts.eventVerifyLimit ? { verifyLimit: opts.eventVerifyLimit } : {}),
+        ...(opts.eventRememberLimit ? { rememberLimit: opts.eventRememberLimit } : {}),
       })
     : undefined;
   const cookies = new Cookies(publicUrl.protocol === "https:");

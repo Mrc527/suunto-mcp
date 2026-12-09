@@ -162,7 +162,7 @@ function serverFor(ctx: WebContext, auth: AuthInfo | undefined, requestInfo: Req
 
 /**
  * MCP Events, when the operator turned them on, for real accounts (demo accounts have no Suunto
- * to tell them about new workouts). Also while Suunto is not connected: AI apps keep the
+ * to tell them about new data). Also while Suunto is not connected: AI apps keep the
  * capabilities they saw, and events start once it is.
  */
 function withEvents(ctx: WebContext, server: McpServer, user: User, auth: AuthInfo): McpServer {

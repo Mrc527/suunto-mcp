@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { WireWorkout } from "../../src/activity/types.js";
 import { hashPassword } from "../../src/web/crypto.js";
 import { SECRET_GRACE_MS, type EventStore } from "../../src/web/event-store.js";
+import { DAILY_ACTIVITY_CREATED, RECOVERY_CREATED, ROUTE_SAVED, SLEEP_CREATED } from "../../src/web/event-types.js";
 import {
   canonicalJson,
   DEFAULT_TTL_MS,
@@ -30,7 +31,7 @@ import {
 } from "../../src/web/events.js";
 import { CATALOGS, LOCALES } from "../../src/web/i18n/index.js";
 import { createWebApp, webOptionsFromEnv, type WebApp } from "../../src/web/server.js";
-import { SUUNTO_WEBHOOK_PATH, validSuuntoSignature, workoutNotice } from "../../src/web/suunto-webhook.js";
+import { SUUNTO_WEBHOOK_PATH, suuntoNotice, validSuuntoSignature } from "../../src/web/suunto-webhook.js";
 import { messageId, statusProblem, WEBHOOK_TIMEOUT_MS, webhookSecretBytes, webhookSender, webhookSignature, WebhookError, type WebhookSender } from "../../src/web/webhooks.js";
 import { messagesOf } from "../helpers/mcp-client.js";
 import { startMockSuunto, type MockSuunto } from "../helpers/mock-suunto.js";
@@ -40,6 +41,52 @@ const PASSWORD = "correct horse battery";
 const NOTIFICATION_SECRET = "suunto-notification-secret-4711";
 const newSecret = () => `whsec_${randomBytes(32).toString("base64")}`;
 const settle = (ms = 100) => new Promise((r) => setTimeout(r, ms));
+
+// Suunto's own examples (apizone.suunto.com/webhooks).
+const SLEEP_SAMPLE = {
+  timestamp: "2025-01-05T23:29:00.000+02:00",
+  entryData: {
+    DeepSleepDuration: 2850,
+    LightSleepDuration: 22470,
+    REMSleepDuration: 5280,
+    Duration: 32460,
+    HRAvg: 45,
+    HRMin: 42,
+    SleepQualityScore: 81,
+    SleepId: 1736112540,
+    BedtimeStart: "2025-01-05T23:29:00.000+02:00",
+    BedtimeEnd: "2025-01-06T08:30:00.000+02:00",
+    MaxSpo2: 1,
+    Altitude: 12,
+    AvgHRV: 47,
+    AvgHRVSampleCount: 107,
+    IsNap: false,
+    SleepOnsetLatencyDuration: 1200,
+    WakeAfterSleepOnsetDuration: 630,
+    WakeBeforeOffBedDuration: 30,
+    DateTime: "2025-01-05T23:29:00.000+02:00",
+  },
+};
+const RECOVERY_SAMPLE = { timestamp: "2025-01-05T23:29:00.000+02:00", entryData: { Balance: 0.93, StressState: 3 } };
+const ACTIVITY_SAMPLES = [
+  { timestamp: "2024-12-10T14:50:00.000+02:00", entryData: { HR: 71, StepCount: 169, EnergyConsumption: 29308 } },
+  { timestamp: "2024-12-10T15:00:00.000+02:00", entryData: { HR: 75, StepCount: 200, EnergyConsumption: 31000 } },
+];
+const ROUTE = {
+  id: "route123",
+  description: "A scenic trail through the mountains.",
+  visibility: "public",
+  activityIds: [101, 102],
+  startPoint: { altitude: 150.5, latitude: 60.192059, longitude: 24.945831 },
+  centerPoint: { altitude: 200.0, latitude: 60.2, longitude: 24.95 },
+  endPoint: { altitude: 100.0, latitude: 60.203038, longitude: 24.960817 },
+  created: 1702215600000,
+  averageSpeed: 5.8,
+  totalDistance: 12345.67,
+  modified: 1702302000000,
+  watchEnabled: true,
+  turnWaypointsEnabled: true,
+};
 
 async function until(check: () => boolean, ms = 3000): Promise<void> {
   const end = Date.now() + ms;
@@ -121,7 +168,7 @@ async function notify(base: string, payload: unknown, signature?: string): Promi
   });
 }
 
-async function start(opts: { secret?: string; send: WebhookSender; retryDelaysMs?: number[]; verifyLimit?: number; dataDir?: string; server?: Server }) {
+async function start(opts: { secret?: string; send: WebhookSender; retryDelaysMs?: number[]; verifyLimit?: number; rememberLimit?: number; dataDir?: string; server?: Server }) {
   const server = opts.server ?? createServer();
   if (!opts.server) await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -139,6 +186,7 @@ async function start(opts: { secret?: string; send: WebhookSender; retryDelaysMs
     sendWebhook: opts.send,
     eventRetryDelaysMs: opts.retryDelaysMs ?? [20, 20, 20],
     ...(opts.verifyLimit ? { eventVerifyLimit: opts.verifyLimit } : {}),
+    ...(opts.rememberLimit ? { eventRememberLimit: opts.rememberLimit } : {}),
     log: (m) => void logs.push(m),
   });
   const handler = web.app;
@@ -335,9 +383,9 @@ describe("Suunto's notifications", () => {
   it("reads new workouts in the current and the older form", () => {
     const key = "5e3be95baba83c5b178100AB";
     const workout = { workoutKey: key, activityId: 1, startTime: 1 } as unknown as WireWorkout;
-    expect(workoutNotice(Buffer.from(JSON.stringify({ type: "WORKOUT_CREATED", username: "ann", workout })))).toEqual({ username: "ann", workoutKey: key.toLowerCase(), workout });
-    expect(workoutNotice(Buffer.from(JSON.stringify({ username: "ann", workoutid: key })))).toEqual({ username: "ann", workoutKey: key.toLowerCase() });
-    expect(workoutNotice(Buffer.from(`username=ann&workoutid=${key}`))).toEqual({ username: "ann", workoutKey: key.toLowerCase() });
+    expect(suuntoNotice(Buffer.from(JSON.stringify({ type: "WORKOUT_CREATED", username: "ann", workout })))).toEqual({ kind: "workout", username: "ann", workoutKey: key.toLowerCase(), workout });
+    expect(suuntoNotice(Buffer.from(JSON.stringify({ username: "ann", workoutid: key })))).toEqual({ kind: "workout", username: "ann", workoutKey: key.toLowerCase() });
+    expect(suuntoNotice(Buffer.from(`username=ann&workoutid=${key}`))).toEqual({ kind: "workout", username: "ann", workoutKey: key.toLowerCase() });
     for (const other of [
       { type: "ROUTE_CREATED", username: "ann", workout },
       { type: "WORKOUT_CREATED", workout },
@@ -345,7 +393,25 @@ describe("Suunto's notifications", () => {
       { username: "ann", workoutid: `${key}0` },
       [{ username: "ann", workoutid: key }],
     ]) {
-      expect(workoutNotice(Buffer.from(JSON.stringify(other))), JSON.stringify(other)).toBeUndefined();
+      expect(suuntoNotice(Buffer.from(JSON.stringify(other))), JSON.stringify(other)).toBeUndefined();
+    }
+  });
+
+  it("reads sleep, recovery, 24/7 activity and routes, also a route without type as in Suunto's older example", () => {
+    const read = (body: unknown) => suuntoNotice(Buffer.from(JSON.stringify(body)));
+    expect(read({ type: "SUUNTO_247_SLEEP_CREATED", username: "ann", samples: [SLEEP_SAMPLE] })).toEqual({ kind: "sleep", username: "ann", samples: [SLEEP_SAMPLE] });
+    expect(read({ type: "SUUNTO_247_RECOVERY_CREATED", username: "ann", samples: [RECOVERY_SAMPLE] })).toEqual({ kind: "recovery", username: "ann", samples: [RECOVERY_SAMPLE] });
+    expect(read({ type: "SUUNTO_247_ACTIVITY_CREATED", username: "ann", samples: ACTIVITY_SAMPLES })).toEqual({ kind: "daily_activity", username: "ann", samples: ACTIVITY_SAMPLES });
+    expect(read({ type: "ROUTE_CREATED", username: "ann", route: ROUTE })).toEqual({ kind: "route", username: "ann", route: ROUTE });
+    expect(read({ username: "ann", route: ROUTE })).toEqual({ kind: "route", username: "ann", route: ROUTE });
+    for (const other of [
+      { type: "SUUNTO_247_SLEEP_CREATED", username: "ann" },
+      { type: "SUUNTO_247_SLEEP_CREATED", username: "ann", samples: {} },
+      { type: "SUUNTO_247_SLEEP_CREATED", samples: [SLEEP_SAMPLE] },
+      { type: "ROUTE_CREATED", username: "ann" },
+      { type: "SOMETHING_NEW", username: "ann", samples: [SLEEP_SAMPLE] },
+    ]) {
+      expect(read(other), JSON.stringify(other)).toBeUndefined();
     }
   });
 
@@ -399,11 +465,13 @@ describe("MCP Events", () => {
     expect(answer.result.capabilities.tools).toBeDefined();
   });
 
-  it("lists workout.created with webhook delivery", async () => {
+  it("lists its events with webhook delivery", async () => {
     const answer = await rpc(app.base, token, "events/list", {});
     expect(answer.result.resultType).toBe("complete");
-    expect(answer.result.events.map((e: { name: string }) => e.name)).toEqual([WORKOUT_CREATED]);
-    expect(answer.result.events[0]).toMatchObject({ delivery: ["webhook"], inputSchema: { type: "object" }, payloadSchema: { type: "object" } });
+    expect(answer.result.events.map((e: { name: string }) => e.name)).toEqual([WORKOUT_CREATED, SLEEP_CREATED, RECOVERY_CREATED, DAILY_ACTIVITY_CREATED, ROUTE_SAVED]);
+    for (const event of answer.result.events) {
+      expect(event, event.name).toMatchObject({ title: expect.any(String), description: expect.any(String), delivery: ["webhook"], inputSchema: { type: "object" }, payloadSchema: { type: "object" } });
+    }
   });
 
   it("verifies the callback with a signed challenge before it subscribes", async () => {
@@ -481,6 +549,7 @@ describe("MCP Events", () => {
       { name: WORKOUT_CREATED, delivery: { url: "not a url", secret } },
       { name: WORKOUT_CREATED, delivery: { url, secret }, arguments: { sport: "quidditch" } },
       { name: WORKOUT_CREATED, delivery: { url, secret }, arguments: { sport: "run", since: "2026-01-01" } },
+      { name: SLEEP_CREATED, delivery: { url, secret }, arguments: { sport: "run" } },
       { name: WORKOUT_CREATED, delivery: { url, secret }, arguments: [] },
       { name: WORKOUT_CREATED, delivery: { url, secret }, ttlMs: -1 },
       { name: WORKOUT_CREATED, delivery: { url, secret }, ttlMs: "1h" },
@@ -646,6 +715,81 @@ describe("MCP Events", () => {
     await settle();
     expect(cb.deliveries(all).map((c) => JSON.parse(c.body).eventId).sort()).toEqual([dive.workoutKey, run.workoutKey].sort());
     expect(cb.deliveries(dives).map((c) => JSON.parse(c.body).data.sport)).toEqual(["Scuba diving"]);
+  });
+
+  it("sends sleep, recovery, 24/7 activity and routes from Suunto's notifications, without asking Suunto", async () => {
+    const subscribed = async (name: string) => {
+      const url = hook();
+      expect((await rpc(app.base, token, "events/subscribe", { name, delivery: { mode: "webhook", url, secret: newSecret() } })).error).toBeUndefined();
+      return url;
+    };
+    const sleepUrl = await subscribed(SLEEP_CREATED);
+    const recoveryUrl = await subscribed(RECOVERY_CREATED);
+    const activityUrl = await subscribed(DAILY_ACTIVITY_CREATED);
+    const routeUrl = await subscribed(ROUTE_SAVED);
+    const suuntoCalls = app.mock.requests.length;
+    const sleepNotice = { type: "SUUNTO_247_SLEEP_CREATED", username, samples: [SLEEP_SAMPLE] };
+    await notify(app.base, sleepNotice);
+    await notify(app.base, sleepNotice);
+    // Suunto repeats a notice it thinks failed: each event goes out once.
+    for (let i = 0; i < 2; i++) {
+      await notify(app.base, { type: "SUUNTO_247_RECOVERY_CREATED", username, samples: [RECOVERY_SAMPLE] });
+      await notify(app.base, { type: "SUUNTO_247_ACTIVITY_CREATED", username, samples: ACTIVITY_SAMPLES.map((x) => ({ ...x, entryData: { ...x.entryData, Altitude: 4321 } })) });
+      await notify(app.base, { type: "ROUTE_CREATED", username, route: ROUTE });
+    }
+    // Another Suunto account's data goes nowhere.
+    await notify(app.base, { type: "SUUNTO_247_SLEEP_CREATED", username: `${username}-other`, samples: [{ ...SLEEP_SAMPLE, entryData: { ...SLEEP_SAMPLE.entryData, SleepId: 1 } }] });
+    await until(() => [sleepUrl, recoveryUrl, activityUrl, routeUrl].every((u) => cb.deliveries(u).length === 1));
+    await settle();
+    const only = (url: string) => {
+      expect(cb.deliveries(url), url).toHaveLength(1);
+      return JSON.parse(cb.deliveries(url)[0]!.body);
+    };
+    const sleep = only(sleepUrl);
+    expect(sleep).toMatchObject({ eventId: "sleep-1736112540", name: SLEEP_CREATED, cursor: null, timestamp: expect.any(String) });
+    expect(sleep.data).toMatchObject({ date: "2025-01-06", is_nap: false, duration_s: 32460, deep_s: 2850, light_s: 22470, rem_s: 5280, hr_avg: 45, hr_min: 42, hrv_avg_ms: 47, quality_score: 81 });
+    expect(sleep.data.bedtime_start).toMatch(/^2025-01-05T21:29/);
+    expect(cb.deliveries(sleepUrl)[0]!.body).not.toMatch(/altitude/i);
+    const recovery = only(recoveryUrl);
+    const at = Date.parse(RECOVERY_SAMPLE.timestamp);
+    expect(recovery.eventId).toBe(`recovery-${at}-${at}`);
+    expect(recovery.data).toEqual({ from: expect.any(String), to: expect.any(String), balance_pct: 93, stress_state: "passive", samples: [{ time: expect.any(String), balance_pct: 93, stress_state: "passive" }] });
+    const activity = only(activityUrl);
+    expect(activity.eventId).toBe(`activity-${Date.parse(ACTIVITY_SAMPLES[0]!.timestamp)}-${Date.parse(ACTIVITY_SAMPLES[1]!.timestamp)}`);
+    expect(activity.data.hours.map((h: { steps: number }) => h.steps)).toEqual([169, 200]);
+    expect(activity.data.hours[0]).toMatchObject({ hr_avg: 71, energy_kcal: 7, samples: 1 });
+    // Not where the user was.
+    expect(cb.deliveries(activityUrl)[0]!.body).not.toMatch(/altitude|4321/);
+    const route = only(routeUrl);
+    expect(route.eventId).toBe(`route-route123-${ROUTE.modified}`);
+    expect(route.data).toEqual({ route_id: "route123", sports: ["Activity 101", "Activity 102"].map(() => expect.any(String)), distance_km: 12.35, created: expect.any(String), modified: expect.any(String), watch_enabled: true });
+    // Nothing the user typed goes out, nor the route's positions; and Suunto was not asked.
+    expect(cb.deliveries(routeUrl)[0]!.body).not.toContain("scenic");
+    expect(cb.deliveries(routeUrl)[0]!.body).not.toContain("60.19");
+    expect(app.mock.requests.length).toBe(suuntoCalls);
+  });
+
+  it("keeps the newest sleeps of a notification, and names a sleep without Suunto's id by its start", async () => {
+    const url = hook();
+    expect((await rpc(app.base, token, "events/subscribe", { name: SLEEP_CREATED, delivery: { mode: "webhook", url, secret: newSecret() } })).error).toBeUndefined();
+    const night = (day: number, id?: number) => {
+      const start = Date.UTC(2025, 1, day, 22);
+      const entryData: Record<string, unknown> = { Duration: 28_800, BedtimeStart: new Date(start).toISOString(), BedtimeEnd: new Date(start + 28_800_000).toISOString() };
+      if (id !== undefined) entryData.SleepId = id;
+      return { start, sample: { timestamp: new Date(start).toISOString(), entryData } };
+    };
+    // 25 nights, newest first, with a broken sample among them: the 20 newest go out, oldest first.
+    const nights = Array.from({ length: 25 }, (_, i) => night(i + 1, 100 + i));
+    await notify(app.base, { type: "SUUNTO_247_SLEEP_CREATED", username, samples: [null, ...nights.map((n) => n.sample).reverse()] });
+    await until(() => cb.deliveries(url).length === 20);
+    expect(cb.deliveries(url).map((c) => JSON.parse(c.body).eventId)).toEqual(nights.slice(5).map((_, i) => `sleep-${105 + i}`));
+    // Without SleepId (or with 0): its start names it, also when Suunto repeats the notice.
+    cb.reset();
+    const plain = [night(26), night(27, 0), { ...night(28), sample: { ...night(28).sample, entryData: { ...night(28).sample.entryData, SleepId: "00" } } }];
+    for (let i = 0; i < 2; i++) await notify(app.base, { type: "SUUNTO_247_SLEEP_CREATED", username, samples: plain.map((n) => n.sample) });
+    await until(() => cb.deliveries(url).length === 3);
+    await settle();
+    expect(cb.deliveries(url).map((c) => JSON.parse(c.body).eventId)).toEqual(plain.map((n) => `sleep-${n.start}`));
   });
 
   it("reads the workout from Suunto when the notification does not carry it", async () => {
@@ -892,8 +1036,46 @@ describe("MCP Events' notices that a subscription ended", () => {
       );
       const username = app.web.ctx.store.getSuuntoSettings(userId)!.username;
       const workout = app.mock.state.workouts[0]!;
+      // So does a full queue of frequent 24/7 events.
+      events.upsert(
+        { id: "sub_activity", userId, tokenFamily: app.web.ctx.store.getToken(token)!.family, name: DAILY_ACTIVITY_CREATED, arguments: "{}", url: "https://hooks.example.com/live", secret: newSecret(), dialect: "spec", expiresAt: now + 3600_000, verifiedAt: now },
+        now,
+        Infinity,
+      );
+      for (let i = 0; i <= MAX_QUEUED; i++) {
+        app.web.ctx.events!.dataSynced({ kind: "daily_activity", username, samples: [{ timestamp: new Date(now - i * 600_000).toISOString(), entryData: { HR: 60 } }] });
+      }
+      expect(app.logs.filter((l) => l.includes(`a new ${DAILY_ACTIVITY_CREATED} event was dropped`))).toHaveLength(1);
       expect(await app.web.ctx.events!.workoutSynced({ username, workoutKey: workout.workoutKey, workout })).toBe(1);
-      expect(app.logs.some((l) => l.includes("a new event was dropped"))).toBe(false);
+      expect(app.logs.some((l) => l.includes(`a new ${WORKOUT_CREATED} event was dropped`))).toBe(false);
+    } finally {
+      await app.stop();
+    }
+  });
+});
+
+describe("MCP Events' memory of what was sent", () => {
+  it("is kept per event name, so frequent 24/7 events do not make a workout go out twice", async () => {
+    const cb = callbacks();
+    const app = await start({ secret: NOTIFICATION_SECRET, send: cb.send, rememberLimit: 3 });
+    try {
+      const { token } = await account(app.base, "admin@example.com");
+      const username = app.web.ctx.store.getSuuntoSettings(app.web.ctx.store.getUserByEmail("admin@example.com")!.id)!.username;
+      const subscribed = async (name: string, url: string) =>
+        expect((await rpc(app.base, token, "events/subscribe", { name, delivery: { mode: "webhook", url, secret: newSecret() } })).error).toBeUndefined();
+      await subscribed(WORKOUT_CREATED, "https://hooks.example.com/workouts");
+      await subscribed(DAILY_ACTIVITY_CREATED, "https://hooks.example.com/activity");
+      const workout = app.mock.state.workouts[0]!;
+      await notify(app.base, { type: "WORKOUT_CREATED", username, workout });
+      await until(() => cb.deliveries("https://hooks.example.com/workouts").length === 1);
+      // More 24/7 events than the memory holds, then Suunto repeats the workout.
+      for (let i = 0; i < 5; i++) {
+        await notify(app.base, { type: "SUUNTO_247_ACTIVITY_CREATED", username, samples: [{ timestamp: new Date(Date.now() - i * 600_000).toISOString(), entryData: { HR: 60 } }] });
+      }
+      await until(() => cb.deliveries("https://hooks.example.com/activity").length === 5);
+      await notify(app.base, { type: "WORKOUT_CREATED", username, workout });
+      await settle();
+      expect(cb.deliveries("https://hooks.example.com/workouts")).toHaveLength(1);
     } finally {
       await app.stop();
     }
@@ -959,7 +1141,8 @@ describe("the privacy policy's events paragraph", () => {
     const worstCase = RETRY_DELAYS_MS.reduce((a, b) => a + b, 0) + (RETRY_DELAYS_MS.length + 1) * WEBHOOK_TIMEOUT_MS;
     expect(worstCase).toBeLessThanOrEqual(15 * 60_000);
     for (const lang of LOCALES) {
-      const numbers = new Set(CATALOGS[lang]["legal.privacy.content.events"]!.match(/\d+/g));
+      // "24/7" is a name, not a limit: it must not stand in for the 7 days.
+      const numbers = new Set(CATALOGS[lang]["legal.privacy.content.events"]!.replaceAll("24/7", "").match(/\d+/g));
       expect(numbers.has("15"), lang).toBe(true);
       expect(numbers.has(String(MAX_TTL_MS / 86_400_000)), lang).toBe(true);
     }
