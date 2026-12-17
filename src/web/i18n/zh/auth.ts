@@ -73,6 +73,7 @@ export default {
   "auth.error.formExpired": "表单已过期。请重试。",
   "auth.error.invalidEmail": "请输入有效的电子邮件地址。",
   "auth.error.domainNotAllowed": "只有 {domains} 的地址才能注册。",
+  "auth.error.throwawayEmail": "不接受一次性电子邮件服务的地址。请使用你的真实电子邮件地址。",
   "auth.error.passwordsDiffer": "两次输入的密码不一致。",
   "auth.error.consent": "请勾选复选框以确认。",
   "auth.error.inviteInvalid": "此邀请码无效或已被使用。",

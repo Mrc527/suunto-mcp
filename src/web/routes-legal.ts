@@ -95,6 +95,7 @@ export function legalRoutes(ctx: WebContext): Router {
         body: html`${p(matomo ? "legal.privacy.data.leadAnalytics" : "legal.privacy.data.lead")}${ul(
           "legal.privacy.data.account",
           "legal.privacy.data.request",
+          "legal.privacy.data.throwaway",
           "legal.privacy.data.invite",
           "legal.privacy.data.suunto",
           "legal.privacy.data.apps",

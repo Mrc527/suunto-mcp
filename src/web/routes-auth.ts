@@ -9,7 +9,7 @@ import { burnPasswordCheck, hashPassword, verifyPassword } from "./crypto.js";
 import { html } from "./html.js";
 import { locale, t, th, tn, type Locale } from "./i18n/index.js";
 import { brandMark, glyph } from "./icons.js";
-import { isEmail } from "./email.js";
+import { isEmail, isThrowawayEmail } from "./email.js";
 import { csrfOk, formBody, locals, preCsrf, safeNext, setCookie } from "./session.js";
 
 /** Whether a sign-in name looks like an email address (the same check as sign-up). */
@@ -227,6 +227,13 @@ export function authRoutes(ctx: WebContext): Router {
     const domains = ctx.store.getSettings().allowedEmailDomains;
     if (!first && domains.length && !domains.includes(values.email.split("@")[1] ?? "")) {
       return signupPage(req, res, t("auth.error.domainNotAllowed", { domains: domains.join(", ") }), values, 400);
+    }
+    // Every account but the first (the operator's own). Before any lookup of the address, so the
+    // answer says nothing about which addresses have an account.
+    if (!first && isThrowawayEmail(values.email)) {
+      ctx.log("Sign-up refused: throwaway e-mail address");
+      ctx.notices.throwaway(values.email, locale());
+      return signupPage(req, res, t("auth.error.throwawayEmail"), values, 400);
     }
     const problem = passwordProblem(password);
     if (problem) return signupPage(req, res, problem, values, 400);

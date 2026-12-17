@@ -67,6 +67,7 @@ export default {
   "auth.error.formExpired": "Votre formulaire a expiré. Veuillez réessayer.",
   "auth.error.invalidEmail": "Saisissez une adresse e-mail valide.",
   "auth.error.domainNotAllowed": "Seules les adresses des domaines suivants peuvent s'inscrire : {domains}.",
+  "auth.error.throwawayEmail": "Les adresses de services d'e-mail jetables ne sont pas acceptées. Veuillez utiliser votre véritable adresse e-mail.",
   "auth.error.passwordsDiffer": "Les mots de passe ne correspondent pas.",
   "auth.error.consent": "Veuillez cocher la case de confirmation.",
   "auth.error.inviteInvalid": "Ce code d'invitation n'est pas valide ou a déjà été utilisé.",

@@ -79,6 +79,7 @@ export default {
   "auth.error.formExpired": "Your form expired. Please try again.",
   "auth.error.invalidEmail": "Enter a valid email address.",
   "auth.error.domainNotAllowed": "Only addresses at {domains} can sign up.",
+  "auth.error.throwawayEmail": "Addresses at throwaway email services are not accepted. Please use your real email address.",
   "auth.error.passwordsDiffer": "The passwords do not match.",
   "auth.error.consent": "Please confirm the checkbox.",
   "auth.error.inviteInvalid": "This invite code is not valid or was already used.",

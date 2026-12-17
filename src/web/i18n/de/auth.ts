@@ -73,6 +73,7 @@ export default {
   "auth.error.formExpired": "Das Formular ist abgelaufen. Bitte versuche es erneut.",
   "auth.error.invalidEmail": "Gib eine gültige E-Mail-Adresse ein.",
   "auth.error.domainNotAllowed": "Registrieren kannst du dich nur mit einer Adresse von {domains}.",
+  "auth.error.throwawayEmail": "Adressen von Wegwerf-E-Mail-Diensten werden nicht akzeptiert. Bitte verwende deine echte E-Mail-Adresse.",
   "auth.error.passwordsDiffer": "Die Passwörter stimmen nicht überein.",
   "auth.error.consent": "Bitte setze zur Bestätigung das Häkchen.",
   "auth.error.inviteInvalid": "Dieser Einladungscode ist ungültig oder wurde bereits verwendet.",

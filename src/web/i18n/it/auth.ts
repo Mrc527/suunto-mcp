@@ -73,6 +73,7 @@ export default {
   "auth.error.formExpired": "Il modulo è scaduto. Riprova.",
   "auth.error.invalidEmail": "Inserisci un indirizzo e-mail valido.",
   "auth.error.domainNotAllowed": "Possono registrarsi solo indirizzi e-mail di {domains}.",
+  "auth.error.throwawayEmail": "Gli indirizzi di servizi e-mail usa e getta non sono accettati. Usa il tuo vero indirizzo e-mail.",
   "auth.error.passwordsDiffer": "Le password non corrispondono.",
   "auth.error.consent": "Seleziona la casella per confermare.",
   "auth.error.inviteInvalid": "Questo codice di invito non è valido o è già stato usato.",

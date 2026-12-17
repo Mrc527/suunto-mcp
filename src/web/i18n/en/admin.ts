@@ -202,6 +202,12 @@ export default {
   "admin.welcome.risk": "- You use it at your own risk. To the extent the law allows, {operator} is not liable for any damage it causes, for example wrong or missing values, or routes and points of interest that are wrong or unsafe. Heart rate, sleep and other values are not medical advice.",
   "admin.welcome.terms": "- The terms of use apply: {url}",
   "admin.welcome.questions": "Questions? Just reply to this e-mail.",
+  "admin.throwaway.mail.subject": "Please use your real e-mail address for {app}",
+  "admin.throwaway.mail.tried": "Someone, probably you, asked for an account on {app} with this e-mail address.",
+  "admin.throwaway.mail.refused": "{app} does not accept addresses at throwaway e-mail services, so nothing was saved.",
+  "admin.throwaway.mail.again": "You are welcome to sign up again with your real e-mail address:",
+  "admin.throwaway.mail.mistake": "If your address is not a throwaway one, reply to this e-mail and we will look into it.",
+  "admin.throwaway.mail.ignore": "If it was not you, you can ignore this e-mail.",
 
   // Password-recovery e-mail to a person (plain text, in the language of their account)
   "admin.recoveryMail.subject": "Reset your password for {app}",

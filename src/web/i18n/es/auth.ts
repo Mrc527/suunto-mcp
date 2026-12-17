@@ -67,6 +67,7 @@ export default {
   "auth.error.formExpired": "El formulario ha caducado. Inténtalo de nuevo.",
   "auth.error.invalidEmail": "Introduce una dirección de correo electrónico válida.",
   "auth.error.domainNotAllowed": "Solo pueden registrarse direcciones de {domains}.",
+  "auth.error.throwawayEmail": "No se aceptan direcciones de servicios de correo desechable. Usa tu dirección de correo electrónico real.",
   "auth.error.passwordsDiffer": "Las contraseñas no coinciden.",
   "auth.error.consent": "Marca la casilla para confirmar.",
   "auth.error.inviteInvalid": "Este código de invitación no es válido o ya se ha usado.",
