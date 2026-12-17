@@ -1,0 +1,30 @@
+# Every merge to main deploys, so minor and patch bumps come as one grouped PR
+# per ecosystem; majors stay separate so breaking changes get their own review.
+# The 7-day cooldown leaves time for a compromised release to be caught before
+# Dependabot proposes it. Security updates are not delayed.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
