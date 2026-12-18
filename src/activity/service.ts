@@ -69,6 +69,7 @@ import type {
   WirePoiInput,
   WireRoute,
   WireSample,
+  WireSleepEntry,
   WireWorkout,
   Workout,
   WorkoutSummary,
@@ -1224,15 +1225,18 @@ export class ActivityService {
     const eve = parseDateOnly(addDays(r.fromDate!, -1));
     const queryFrom = wallTimeToDate({ ...eve, hour: 18, minute: 0, second: 0 }, tz).getTime();
     const raw = await this.windowed(queryFrom, r.toMs, (f, t, endsNow) => this.backend.sleep(f, t, endsNow));
-    const seen = new Set<string>();
-    const entries: Array<{ night: SleepNight; startMs: number }> = [];
+    // Suunto sends a sleep again under the same SleepId each time it grows (the first part can
+    // come as a nap), oldest first: the last one is the whole sleep. Window edges repeat one too.
+    const latest = new Map<string, WireSample<WireSleepEntry>>();
     for (const sample of raw) {
       const e = sample?.entryData;
       if (!e) continue;
+      const id = e.SleepId !== null && e.SleepId !== undefined ? `id:${String(e.SleepId)}` : `t:${sleepTimes(sample).startMs ?? sample.timestamp}`;
+      latest.set(id, sample);
+    }
+    const entries: Array<{ night: SleepNight; startMs: number }> = [];
+    for (const sample of latest.values()) {
       const times = sleepTimes(sample);
-      const id = e.SleepId !== null && e.SleepId !== undefined ? `id:${String(e.SleepId)}` : `t:${times.startMs ?? sample.timestamp}`;
-      if (seen.has(id)) continue;
-      seen.add(id);
       const night = toSleepNight(sample, tz);
       if (!night || night.date < r.fromDate! || night.date > r.toDate!) continue;
       entries.push({ night, startMs: times.startMs ?? times.endMs ?? 0 });

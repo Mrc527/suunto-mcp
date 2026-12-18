@@ -394,7 +394,7 @@ documented example has every field below, with `Duration` 28126, `DeepSleepDurat
 | `Feeling` | int | Poor (1), Average (2), Good (3), Very Good (4), Excellent (5) |
 | `HRAvg`, `HRMin` | float | bpm |
 | `SleepQualityScore` | int | 0..100 |
-| `BodyResourcesInsightId`, `SleepId` | int, int64 | "TODO" in the schema; may be null. Webhook `SleepId` example: `1736112540`. |
+| `BodyResourcesInsightId`, `SleepId` | int, int64 | "TODO" in the schema; may be null. Webhook `SleepId` example: `1736112540`. Seen live (2026-12-18): one sleep comes back several times with the same `SleepId` and the same start, oldest first, each longer than the last; the first can be only the part before the first awakening, with `IsNap` true. These entries had no `BedtimeStart` or `BedtimeEnd`. |
 | `BedtimeStart`, `BedtimeEnd` | string | ISO 8601 |
 | `MaxSpo2`, `Altitude` | float | fraction 0..1; metres |
 | `AvgHRV`, `AvgHRVSampleCount` | float, int | ms, average during the segment; number of HRV samples behind it |

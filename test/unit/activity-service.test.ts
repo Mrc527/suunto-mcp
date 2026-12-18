@@ -770,6 +770,20 @@ describe("sleep", () => {
     expect(r.sleeps[0]).toMatchObject({ date: "2026-03-29", bedtime_start: "2026-03-28T23:30:00+01:00", bedtime_end: "2026-03-29T07:30:00+02:00" });
     await expect(service(b).sleep({ from: "2026-01-01", to: "2026-05-01" })).rejects.toThrow(/at most 92 days/);
   });
+
+  it("keeps the last of the versions Suunto sends of a sleep as it grows", async () => {
+    // As Suunto answered for a real account: same SleepId, the first part as a nap, then longer.
+    const part = (seconds: number, extra: Partial<WireSleepEntry> = {}): WireSample<WireSleepEntry> => ({
+      timestamp: "2026-11-04T23:41:00.000+08:00",
+      entryData: { DateTime: "2026-11-04T23:41:00.000+08:00", Duration: seconds, SleepId: 1797262860, IsNap: false, ...extra } as WireSleepEntry,
+    });
+    const b = new FakeBackend();
+    b.sleeps = [part(9120, { IsNap: true }), part(16_920), part(18_420), part(28_320, { SleepQualityScore: 64 })];
+    const r = await service(b).sleep({ from: "2026-11-04", to: "2026-11-05" });
+    expect(r.count).toBe(1);
+    expect(r.sleeps[0]).toMatchObject({ is_nap: false, duration: "7:52", duration_s: 28_320, quality_score: 64 });
+    expect(r.averages).toMatchObject({ duration_s: 28_320 });
+  });
 });
 
 describe("routes and points of interest", () => {
