@@ -88,20 +88,26 @@ const sleep: DataEventType = {
   },
   build(notice, tz) {
     if (notice.kind !== "sleep") return [];
-    const out: BuiltEvent[] = [];
-    const sleeps = notice.samples
-      .filter((s) => isObject(s) && isObject(s.entryData))
-      .map((sample) => ({ sample, ...sleepTimes(sample) }))
-      .filter((s) => s.startMs !== undefined || s.endMs !== undefined)
-      .sort((a, b) => (a.startMs ?? a.endMs!) - (b.startMs ?? b.endMs!))
-      // The newest, as for recovery and 24/7 activity.
-      .slice(-MAX_SLEEPS);
-    for (const { sample, startMs, endMs } of sleeps) {
-      const night = toSleepNight(sample, tz);
-      if (!night) continue;
+    // Suunto sends a sleep again under the same SleepId each time it grows, oldest first: within a
+    // notification only the last counts, and its duration in the event id lets a later one out.
+    const latest = new Map<string, { sample: WireSample<WireSleepEntry>; startMs?: number; endMs?: number }>();
+    for (const sample of notice.samples) {
+      if (!isObject(sample) || !isObject(sample.entryData)) continue;
+      const { startMs, endMs } = sleepTimes(sample);
+      if (startMs === undefined && endMs === undefined) continue;
       const given = sample.entryData.SleepId;
       const id = (typeof given === "number" && Number.isSafeInteger(given) && given > 0) || (typeof given === "string" && ID.test(given) && !/^0+$/.test(given)) ? String(given) : String(startMs ?? endMs);
-      out.push({ eventId: `sleep-${id}`, data: { ...night } });
+      latest.set(id, { sample, startMs, endMs });
+    }
+    const sleeps = [...latest]
+      .sort(([, a], [, b]) => (a.startMs ?? a.endMs!) - (b.startMs ?? b.endMs!))
+      // The newest, as for recovery and 24/7 activity.
+      .slice(-MAX_SLEEPS);
+    const out: BuiltEvent[] = [];
+    for (const [id, { sample }] of sleeps) {
+      const night = toSleepNight(sample, tz);
+      if (!night) continue;
+      out.push({ eventId: night.duration_s === undefined ? `sleep-${id}` : `sleep-${id}-${night.duration_s}`, data: { ...night } });
     }
     return out;
   },

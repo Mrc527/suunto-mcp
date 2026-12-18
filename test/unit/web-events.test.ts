@@ -746,7 +746,7 @@ describe("MCP Events", () => {
       return JSON.parse(cb.deliveries(url)[0]!.body);
     };
     const sleep = only(sleepUrl);
-    expect(sleep).toMatchObject({ eventId: "sleep-1736112540", name: SLEEP_CREATED, cursor: null, timestamp: expect.any(String) });
+    expect(sleep).toMatchObject({ eventId: "sleep-1736112540-32460", name: SLEEP_CREATED, cursor: null, timestamp: expect.any(String) });
     expect(sleep.data).toMatchObject({ date: "2025-01-06", is_nap: false, duration_s: 32460, deep_s: 2850, light_s: 22470, rem_s: 5280, hr_avg: 45, hr_min: 42, hrv_avg_ms: 47, quality_score: 81 });
     expect(sleep.data.bedtime_start).toMatch(/^2025-01-05T21:29/);
     expect(cb.deliveries(sleepUrl)[0]!.body).not.toMatch(/altitude/i);
@@ -782,14 +782,27 @@ describe("MCP Events", () => {
     const nights = Array.from({ length: 25 }, (_, i) => night(i + 1, 100 + i));
     await notify(app.base, { type: "SUUNTO_247_SLEEP_CREATED", username, samples: [null, ...nights.map((n) => n.sample).reverse()] });
     await until(() => cb.deliveries(url).length === 20);
-    expect(cb.deliveries(url).map((c) => JSON.parse(c.body).eventId)).toEqual(nights.slice(5).map((_, i) => `sleep-${105 + i}`));
+    expect(cb.deliveries(url).map((c) => JSON.parse(c.body).eventId)).toEqual(nights.slice(5).map((_, i) => `sleep-${105 + i}-28800`));
     // Without SleepId (or with 0): its start names it, also when Suunto repeats the notice.
     cb.reset();
     const plain = [night(26), night(27, 0), { ...night(28), sample: { ...night(28).sample, entryData: { ...night(28).sample.entryData, SleepId: "00" } } }];
     for (let i = 0; i < 2; i++) await notify(app.base, { type: "SUUNTO_247_SLEEP_CREATED", username, samples: plain.map((n) => n.sample) });
     await until(() => cb.deliveries(url).length === 3);
     await settle();
-    expect(cb.deliveries(url).map((c) => JSON.parse(c.body).eventId)).toEqual(plain.map((n) => `sleep-${n.start}`));
+    expect(cb.deliveries(url).map((c) => JSON.parse(c.body).eventId)).toEqual(plain.map((n) => `sleep-${n.start}-28800`));
+    // Suunto sends a sleep again as it grows: the last version in a notification goes out, and a
+    // later, longer one too.
+    cb.reset();
+    const grown = (seconds: number) => ({ ...night(29, 900).sample, entryData: { ...night(29, 900).sample.entryData, Duration: seconds, BedtimeEnd: undefined } });
+    await notify(app.base, { type: "SUUNTO_247_SLEEP_CREATED", username, samples: [grown(9_000), grown(20_000)] });
+    await until(() => cb.deliveries(url).length === 1);
+    await notify(app.base, { type: "SUUNTO_247_SLEEP_CREATED", username, samples: [grown(27_000)] });
+    await until(() => cb.deliveries(url).length === 2);
+    await settle();
+    expect(cb.deliveries(url).map((c) => [JSON.parse(c.body).eventId, JSON.parse(c.body).data.duration_s])).toEqual([
+      ["sleep-900-20000", 20_000],
+      ["sleep-900-27000", 27_000],
+    ]);
   });
 
   it("reads the workout from Suunto when the notification does not carry it", async () => {
