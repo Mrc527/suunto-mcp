@@ -34,6 +34,10 @@
  * Sent mailbox (SENT_IMAP_URL) saves in the background: the page never waits for it, and its
  * result never changes what the page says.
  *
+ * An account that never connects Suunto gets a reminder, then a deletion notice
+ * (unused-accounts.ts), in plain text in the language of the account, in the background, with
+ * replies to the operator's contact address. They contain no text the person typed.
+ *
  * A sign-up with a throwaway address is refused, and that address gets a plain-text e-mail in
  * the language of the sign-up page: throwaway addresses are not accepted, sign up again with a
  * real one. It goes in the background, at most once a day per address and THROWAWAY_PER_HOUR in
@@ -289,6 +293,15 @@ export function when(ms: number, lang: Locale, timeZone: string): string {
   }
 }
 
+/** A calendar day in the reader's language and the given time zone ("8 November 2026"). */
+export function day(ms: number, lang: Locale, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat(HTML_LANG[lang], { dateStyle: "long", timeZone }).format(new Date(ms));
+  } catch {
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+}
+
 interface Recipient {
   address: string;
   timeZone: string;
@@ -453,6 +466,56 @@ export class RequestNotices {
       const problem = classifySendError(error);
       this.opts.log(`Password-recovery e-mail failed (${problem})`);
       return { ok: false, problem };
+    }
+  }
+
+  /**
+   * E-mail an account that never connected Suunto, in the language of the account: the reminder,
+   * or the deletion notice with the day of the deletion (in the server's default time zone). Sent
+   * in the background (no page waits), with replies to the operator's contact address.
+   */
+  async unusedAccount(
+    stage: "reminder" | "notice",
+    person: User,
+    times: { noticeAfterDays: number; graceDays: number; deleteAt: number },
+  ): Promise<{ ok: true } | { ok: false; problem: NoticeProblem }> {
+    if (!this.send) return { ok: false, problem: "noSmtp" };
+    if (person.demo || !isEmail(person.email)) return { ok: false, problem: "recipient" };
+    const lang = isLocale(person.lang) ? person.lang : DEFAULT_LOCALE;
+    const app = t("common.appName", undefined, lang);
+    const replyTo = isEmail(CONTACT_EMAIL) ? CONTACT_EMAIL : undefined;
+    const account = new URL("account", this.opts.publicUrl).href;
+    const date = day(times.deleteAt, lang, this.store.getSettings().defaultTimeZone);
+    const body =
+      stage === "reminder"
+        ? [
+            t("admin.unused.reminder.none", { app }, lang),
+            "",
+            t("admin.unused.reminder.connect", undefined, lang),
+            account,
+            "",
+            t("admin.unused.reminder.later", { days: times.noticeAfterDays, grace: times.graceDays }, lang),
+            t("admin.unused.reminder.ignore", undefined, lang),
+          ]
+        : [t("admin.unused.notice.none", { app, date }, lang), "", t("admin.unused.notice.keep", undefined, lang), account, "", t("admin.unused.notice.ignore", undefined, lang)];
+    const text = [
+      t("admin.welcome.hello", undefined, lang),
+      "",
+      ...body,
+      ...(replyTo ? ["", t("admin.welcome.questions", undefined, lang)] : []),
+      "",
+      "-- ",
+      app,
+      this.opts.publicUrl.href,
+      "",
+      t("common.footer.disclaimer", undefined, lang),
+    ].join("\n");
+    const subject = stage === "reminder" ? t("admin.unused.reminder.subject", { app }, lang) : t("admin.unused.notice.subject", { app, date }, lang);
+    try {
+      await this.send({ to: person.email, from: this.opts.from!, ...(replyTo ? { replyTo } : {}), subject, text });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, problem: classifySendError(error) };
     }
   }
 

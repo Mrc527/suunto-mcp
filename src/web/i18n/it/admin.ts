@@ -211,6 +211,16 @@ export default {
   "admin.throwaway.mail.mistake": "Se il tuo indirizzo non è usa e getta, rispondi a questa e-mail e verificheremo.",
   "admin.throwaway.mail.ignore": "Se non eri tu, puoi ignorare questa e-mail.",
 
+  "admin.unused.reminder.subject": "Collega il tuo account Suunto a {app}",
+  "admin.unused.reminder.none": "Hai un account su {app}, ma non è ancora collegato nessun account Suunto. Senza collegamento, {app} non ha dati da dare alle tue app di IA.",
+  "admin.unused.reminder.connect": "Per collegarlo, accedi e scegli \"Collega Suunto\" nella pagina del tuo account:",
+  "admin.unused.reminder.later": "Gli account senza collegamento Suunto vengono eliminati. Se nei prossimi {days} giorni non ne colleghi nessuno, ti scriveremo un'ultima volta e l'account verrà eliminato {grace} giorni dopo.",
+  "admin.unused.reminder.ignore": "Se l'account non ti serve più, puoi ignorare questa e-mail.",
+  "admin.unused.notice.subject": "Il tuo account {app} verrà eliminato il {date}",
+  "admin.unused.notice.none": "Al tuo account su {app} non è ancora collegato nessun account Suunto, quindi verrà eliminato il {date}, con tutti i dati memorizzati per esso.",
+  "admin.unused.notice.keep": "Per mantenerlo, accedi e collega Suunto nella pagina del tuo account prima di quella data:",
+  "admin.unused.notice.ignore": "Se l'account non ti serve, non devi fare nulla.",
+
   // E-mail di reimpostazione della password per una persona (in chiaro, nella lingua del suo account)
   "admin.recoveryMail.subject": "Reimposta la tua password per {app}",
   "admin.recoveryMail.hello": "Ciao,",

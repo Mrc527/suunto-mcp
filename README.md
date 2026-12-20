@@ -440,6 +440,8 @@ How it works:
 - **Users**: the column "Suunto" shows whether each user has connected Suunto, has not, must connect again, or uses sample data. Make or remove administrators, disable or enable accounts (disabling also disconnects their apps), reset passwords, delete accounts, turn a user into a demo account and back. The last administrator cannot be removed.
 - **OAuth clients**: see which AI apps registered and remove them.
 
+Accounts that never connect Suunto are removed by the server itself. 7 days after an account was approved (or opened, without approval) without a Suunto connection, the person gets a reminder e-mail; 30 days after the reminder, a deletion notice with the date; 5 days after the notice, the account is deleted. Each step waits until the e-mail of the step before it was sent, so without `SMTP_URL` no account is ever deleted this way. A Suunto connection at any time ends it for good, also after the connection is removed again. Administrators, demo accounts and disabled accounts are left alone; enabling a disabled account starts the count again. The check runs hourly and sends at most 20 of these e-mails each time; a failed e-mail to an account is tried again a day later. Accounts that existed before this check count from when they were created.
+
 Administrators never see Suunto passwords (the server never gets them), Suunto tokens, or the users' workouts and health data.
 
 ### Demo account

@@ -175,6 +175,12 @@ const MIGRATIONS: string[] = [
      failed_since INTEGER
    );
    CREATE INDEX mcp_subscriptions_user ON mcp_subscriptions(user_id, expires_at);`,
+  // 6: accounts that never connect Suunto get a reminder, then a deletion notice, then are deleted
+  // (unused-accounts.ts). The approval time of existing accounts is unknown: their creation counts.
+  `ALTER TABLE users ADD COLUMN approved_at INTEGER;
+   ALTER TABLE users ADD COLUMN unused_reminder_at INTEGER;
+   ALTER TABLE users ADD COLUMN unused_notice_at INTEGER;
+   UPDATE users SET approved_at = created_at WHERE NOT (pending = 1 AND disabled = 1);`,
 ];
 
 export type Db = DatabaseSync;

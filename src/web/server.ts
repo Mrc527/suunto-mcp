@@ -47,6 +47,7 @@ import { localeMiddleware, t } from "./i18n/index.js";
 import { isEmail } from "./email.js";
 import { Cookies, LANGUAGE_COOKIE_DAYS, locals, parseCookies, securityHeaders, sessionMiddleware } from "./session.js";
 import { Store } from "./store.js";
+import { UnusedAccounts } from "./unused-accounts.js";
 import { ALIAS_PATHS, parseHostList, Sites } from "./sites.js";
 
 export interface WebOptions {
@@ -337,6 +338,8 @@ const OAUTH_PATHS = /^\/(token|revoke|register)\/?$|^\/\.well-known\//;
 export interface WebApp {
   app: express.Express;
   ctx: WebContext;
+  /** Reminds, then deletes, accounts that never connect Suunto (runs hourly). */
+  unused: UnusedAccounts;
   close(): Promise<void>;
 }
 
@@ -600,6 +603,19 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
   // Requests that came in just before the last stop and were not reported yet.
   ctx.notices.start();
 
+  const unused = new UnusedAccounts({
+    store,
+    notices: ctx.notices,
+    log: opts.log,
+    deleted: async (id) => {
+      ctx.demo.forget(id);
+      await pool.invalidate(id);
+    },
+  });
+  // The first pass a few minutes after a start, so a deploy is not slowed by it.
+  const firstSweep = setTimeout(() => void unused.sweep(), 5 * 60_000);
+  firstSweep.unref();
+
   const cleanup = setInterval(() => {
     try {
       store.cleanup();
@@ -607,14 +623,19 @@ export async function createWebApp(webOpts: WebOptions): Promise<WebApp> {
     } catch (error) {
       opts.log(`Cleanup failed: ${(error as Error).message}`);
     }
+    void unused.sweep();
   }, 3600_000);
   cleanup.unref();
 
   return {
     app,
     ctx,
+    unused,
     async close() {
       clearInterval(cleanup);
+      clearTimeout(firstSweep);
+      // Before the notices and the database: a pass may be sending or deleting.
+      await unused.close();
       ctx.live.closeAll();
       // An e-mail being sent would write to the closed database.
       await ctx.notices.close();

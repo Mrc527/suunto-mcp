@@ -56,6 +56,7 @@ export default {
 
   "legal.privacy.retention.title": "Wie lange wir Daten aufbewahren",
   "legal.privacy.retention.account": "<strong>Account:</strong> bis du ihn löschst oder der Administrator ihn löscht.",
+  "legal.privacy.retention.unused": "<strong>Accounts ohne Suunto-Verbindung:</strong> Wenn für diesen Dienst ein Mailserver eingerichtet ist, bekommt ein Account, mit dem {reminder} Tage nach der Eröffnung kein Suunto-Account verbunden ist, eine Erinnerung per E-Mail. Ist {notice} Tage später immer noch keiner verbunden, folgt eine Löschankündigung, und der Account wird {grace} Tage nach dieser Ankündigung gelöscht.",
   "legal.privacy.retention.suunto": "<strong>Suunto-Verbindung:</strong> bis du sie auf der Seite „Suunto-Account“ entfernst oder deinen Account löschst. Die Tokens werden dann von diesem Server gelöscht, und {app} bittet Suunto, die Verbindung zu beenden. Ein Einmalcode, der beim Verbinden verwendet wird, wird gelöscht, sobald er verwendet wurde, und abgelaufene Codes werden regelmäßig gelöscht.",
   "legal.privacy.retention.request": "<strong>Zugangsanfragen:</strong> werden sofort gelöscht, wenn sie abgelehnt werden, und nach 30 Tagen, wenn niemand antwortet. Die Nachricht an den Administrator wird gelöscht, wenn die Anfrage genehmigt wird. Eine E-Mail-Benachrichtigung zu einer Anfrage bleibt im Postfach des Administrators, bis er sie löscht.",
   "legal.privacy.retention.sessions": "<strong>Browser-Sitzungen:</strong> bis du dich abmeldest, höchstens {lifetime}.",
@@ -163,6 +164,7 @@ export default {
 
   "legal.terms.end.title": "Beenden der Nutzung",
   "legal.terms.end.text": "Du kannst jederzeit aufhören: Lösche deinen Account auf der Seite <a href=\"/account/security\">Sicherheit</a>, und deine Daten werden gelöscht, wie in der <a href=\"/privacy\">Datenschutzerklärung</a> beschrieben. Wir können deinen Account sperren oder löschen, wenn du gegen diese Bedingungen verstößt oder wenn der Dienst eingestellt wird.",
+  "legal.terms.end.unused": "Ein Account, mit dem kein Suunto-Account verbunden ist, wird nach einer Erinnerung und einer Ankündigung per E-Mail gelöscht, wie in der <a href=\"/privacy#retention\">Datenschutzerklärung</a> beschrieben.",
 
   "legal.terms.liability.title": "Haftung",
   "legal.terms.liability.text": "Soweit gesetzlich zulässig, haftet {operator} nicht für Schäden, die durch die Nutzung von {app} entstehen oder dadurch, dass der Dienst nicht genutzt werden kann. Dazu gehören falsche oder fehlende Werte, falsche oder unsichere Routen oder interessante Orte, Entscheidungen über deine Gesundheit, dein Training oder deine Sicherheit und verlorene Daten. Die Haftung für Vorsatz oder grobe Fahrlässigkeit und jede andere Haftung, die nach dem Gesetz nicht ausgeschlossen werden darf, bleibt unberührt.",

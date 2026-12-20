@@ -56,6 +56,7 @@ export default {
 
   "legal.privacy.retention.title": "Cuánto tiempo conservamos los datos",
   "legal.privacy.retention.account": "<strong>Cuenta:</strong> hasta que la elimines tú o la elimine el administrador.",
+  "legal.privacy.retention.unused": "<strong>Cuentas sin conexión con Suunto:</strong> si este servicio tiene configurado un servidor de correo, una cuenta que {reminder} días después de abrirse no tiene ninguna cuenta de Suunto conectada recibe un recordatorio por correo. Si {notice} días después sigue sin ninguna, recibe un aviso de eliminación, y la cuenta se elimina {grace} días después de ese aviso.",
   "legal.privacy.retention.suunto": "<strong>Conexión con Suunto:</strong> hasta que la elimines en la página Cuenta de Suunto o elimines tu cuenta. Entonces los tokens se eliminan de este servidor, y {app} pide a Suunto que ponga fin a la conexión. Un código de un solo uso que se usa al conectarse se elimina cuando se usa, y los códigos caducados se eliminan con regularidad.",
   "legal.privacy.retention.request": "<strong>Solicitudes de acceso:</strong> se eliminan de inmediato si se rechazan, y a los 30 días si nadie responde. El mensaje al administrador se elimina cuando se aprueba la solicitud. Un correo de notificación sobre una solicitud se queda en el buzón del administrador hasta que este lo elimine.",
   "legal.privacy.retention.sessions": "<strong>Sesiones del navegador:</strong> hasta que cierres sesión, como máximo {lifetime}.",
@@ -163,6 +164,7 @@ export default {
 
   "legal.terms.end.title": "Dejar de usar el servicio",
   "legal.terms.end.text": "Puedes dejarlo en cualquier momento: elimina tu cuenta en la página <a href=\"/account/security\">Seguridad</a> y tus datos se eliminarán como se describe en la <a href=\"/privacy\">política de privacidad</a>. Podemos suspender o eliminar tu cuenta si incumples estas condiciones, o cuando el servicio termine.",
+  "legal.terms.end.unused": "Una cuenta sin ninguna cuenta de Suunto conectada se elimina tras un recordatorio y un aviso por correo, como se describe en la <a href=\"/privacy#retention\">política de privacidad</a>.",
 
   "legal.terms.liability.title": "Responsabilidad",
   "legal.terms.liability.text": "En la medida en que lo permita la ley, {operator} no es responsable de ningún daño causado por el uso de {app} o por no poder usarlo. Esto incluye los valores erróneos o que faltan, las rutas o los puntos de interés incorrectos o peligrosos, las decisiones sobre tu salud, tu entrenamiento o tu seguridad, y la pérdida de datos. Esto no limita la responsabilidad por dolo o negligencia grave, ni ninguna otra responsabilidad que la ley no permita excluir.",

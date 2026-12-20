@@ -58,6 +58,7 @@ export default {
 
   "legal.privacy.retention.title": "Per quanto tempo conserviamo i dati",
   "legal.privacy.retention.account": "<strong>Account:</strong> finché non lo elimini tu o l'amministratore.",
+  "legal.privacy.retention.unused": "<strong>Account senza collegamento Suunto:</strong> se per questo servizio è configurato un server di posta, un account a cui {reminder} giorni dopo l'apertura non è collegato nessun account Suunto riceve un promemoria via e-mail. Se {notice} giorni dopo non ne è ancora collegato nessuno, riceve un avviso di eliminazione, e l'account viene eliminato {grace} giorni dopo l'avviso.",
   "legal.privacy.retention.suunto": "<strong>Collegamento con Suunto:</strong> finché non lo rimuovi nella pagina Account Suunto o elimini il tuo account. A quel punto i token vengono eliminati da questo server e {app} chiede a Suunto di chiudere il collegamento. Un codice monouso usato durante il collegamento viene eliminato quando viene usato, e i codici scaduti vengono eliminati regolarmente.",
   "legal.privacy.retention.request": "<strong>Richieste di accesso:</strong> eliminate subito se rifiutate, e dopo 30 giorni se nessuno risponde. Il messaggio all'amministratore viene eliminato quando la richiesta viene approvata. Un'e-mail di notifica su una richiesta resta nella casella di posta dell'amministratore finché non la elimina.",
   "legal.privacy.retention.sessions": "<strong>Sessioni del browser:</strong> finché non esci, al massimo {lifetime}.",
@@ -166,6 +167,7 @@ export default {
 
   "legal.terms.end.title": "Smettere di usare il servizio",
   "legal.terms.end.text": "Puoi smettere in qualsiasi momento: elimina il tuo account nella pagina <a href=\"/account/security\">Sicurezza</a> e i tuoi dati verranno eliminati come descritto nell'<a href=\"/privacy\">informativa sulla privacy</a>. Possiamo sospendere o eliminare il tuo account se violi queste condizioni, o quando il servizio termina.",
+  "legal.terms.end.unused": "Un account a cui non è collegato nessun account Suunto viene eliminato dopo un promemoria e un avviso via e-mail, come descritto nell'<a href=\"/privacy#retention\">informativa sulla privacy</a>.",
 
   "legal.terms.liability.title": "Responsabilità",
   "legal.terms.liability.text": "Nei limiti consentiti dalla legge, {operator} non è responsabile di alcun danno causato dall'uso di {app} o dall'impossibilità di usarlo. Ciò include valori errati o mancanti, percorsi o punti di interesse sbagliati o pericolosi, decisioni sulla tua salute, sul tuo allenamento o sulla tua sicurezza, e dati persi. Questo non limita la responsabilità per dolo o colpa grave, né qualsiasi altra responsabilità che la legge non consente di escludere.",

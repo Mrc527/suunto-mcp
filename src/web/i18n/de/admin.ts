@@ -198,6 +198,16 @@ export default {
   "admin.throwaway.mail.mistake": "Wenn deine Adresse keine Wegwerfadresse ist, antworte auf diese E-Mail, und wir sehen uns das an.",
   "admin.throwaway.mail.ignore": "Wenn du das nicht warst, kannst du diese E-Mail ignorieren.",
 
+  "admin.unused.reminder.subject": "Verbinde deinen Suunto-Account mit {app}",
+  "admin.unused.reminder.none": "Du hast einen Account bei {app}, aber es ist noch kein Suunto-Account damit verbunden. Ohne Verbindung hat {app} keine Daten für deine KI-Apps.",
+  "admin.unused.reminder.connect": "Melde dich dazu an und wähle auf deiner Account-Seite „Suunto verbinden“:",
+  "admin.unused.reminder.later": "Accounts ohne Suunto-Verbindung werden gelöscht. Wenn in den nächsten {days} Tagen keiner verbunden wird, schreiben wir dir noch einmal, und der Account wird {grace} Tage danach gelöscht.",
+  "admin.unused.reminder.ignore": "Wenn du den Account nicht mehr brauchst, kannst du diese E-Mail ignorieren.",
+  "admin.unused.notice.subject": "Dein Account bei {app} wird am {date} gelöscht",
+  "admin.unused.notice.none": "Mit deinem Account bei {app} ist immer noch kein Suunto-Account verbunden. Deshalb wird er am {date} gelöscht, mit allem, was dafür gespeichert ist.",
+  "admin.unused.notice.keep": "Um ihn zu behalten, melde dich vorher an und verbinde Suunto auf deiner Account-Seite:",
+  "admin.unused.notice.ignore": "Wenn du den Account nicht brauchst, musst du nichts tun.",
+
   // Passwort-Reset-E-Mail an eine Person (im Klartext, in der Sprache ihres Accounts)
   "admin.recoveryMail.subject": "Setze dein Passwort für {app} zurück",
   "admin.recoveryMail.hello": "Hallo,",

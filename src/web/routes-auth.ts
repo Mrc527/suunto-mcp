@@ -285,6 +285,8 @@ export function authRoutes(ctx: WebContext): Router {
     } catch {
       return signupPage(req, res, t("auth.error.accountExists"), values, 400);
     }
+    // E-mails to the account (a reminder to connect Suunto) are written in this language.
+    if (!user.isAdmin) ctx.store.setLang(user.id, locale());
     ctx.log(`New account created${user.isAdmin ? " (administrator)" : ""}`);
     const settings = ctx.store.getSettings();
     const session = ctx.store.createSession(user.id, settings.sessionTtlDays);

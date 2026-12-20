@@ -209,6 +209,17 @@ export default {
   "admin.throwaway.mail.mistake": "If your address is not a throwaway one, reply to this e-mail and we will look into it.",
   "admin.throwaway.mail.ignore": "If it was not you, you can ignore this e-mail.",
 
+  // Accounts that never connected Suunto: reminder and deletion notice (plain text, in the account's language)
+  "admin.unused.reminder.subject": "Connect your Suunto account to {app}",
+  "admin.unused.reminder.none": "You have an account on {app}, but no Suunto account is connected to it yet. Without one, {app} has no data to give your AI apps.",
+  "admin.unused.reminder.connect": "To connect it, sign in and choose \"Connect Suunto\" on your account page:",
+  "admin.unused.reminder.later": "Accounts without a Suunto connection are deleted. If none is connected in the next {days} days, we will write to you once more, and the account will be deleted {grace} days after that.",
+  "admin.unused.reminder.ignore": "If you no longer need the account, you can ignore this e-mail.",
+  "admin.unused.notice.subject": "Your {app} account will be deleted on {date}",
+  "admin.unused.notice.none": "Your account on {app} still has no Suunto account connected, so it will be deleted on {date}, with everything stored for it.",
+  "admin.unused.notice.keep": "To keep it, sign in and connect Suunto on your account page before then:",
+  "admin.unused.notice.ignore": "If you do not need the account, you do not need to do anything.",
+
   // Password-recovery e-mail to a person (plain text, in the language of their account)
   "admin.recoveryMail.subject": "Reset your password for {app}",
   "admin.recoveryMail.hello": "Hello,",

@@ -66,6 +66,7 @@ export default {
 
   "legal.privacy.retention.title": "How long we keep data",
   "legal.privacy.retention.account": "<strong>Account:</strong> until you delete it, or the administrator does.",
+  "legal.privacy.retention.unused": "<strong>Accounts without a Suunto connection:</strong> if this service has a mail server set up, an account that has no Suunto account connected {reminder} days after it was opened gets a reminder e-mail. If none is connected {notice} days later, it gets a deletion notice, and the account is deleted {grace} days after that notice.",
   "legal.privacy.retention.suunto": "<strong>Suunto connection:</strong> until you remove it on the Suunto account page or delete your account. The tokens are then deleted from this server, and {app} asks Suunto to end the connection. A one-time code used while connecting is deleted when it is used, and expired codes are deleted regularly.",
   "legal.privacy.retention.request": "<strong>Access requests:</strong> deleted at once if rejected, and after 30 days if nobody answers. The message to the administrator is deleted when the request is approved. A notification e-mail about a request stays in the administrator's mailbox until they delete it.",
   "legal.privacy.retention.sessions": "<strong>Browser sessions:</strong> until you sign out, at most {lifetime}.",
@@ -174,6 +175,7 @@ export default {
 
   "legal.terms.end.title": "Ending your use",
   "legal.terms.end.text": "You can stop at any time: delete your account on the <a href=\"/account/security\">Security</a> page, and your data is deleted as described in the <a href=\"/privacy\">privacy policy</a>. We may suspend or delete your account if you break these terms, or when the service ends.",
+  "legal.terms.end.unused": "An account that has no Suunto account connected is deleted after a reminder and a notice by e-mail, as described in the <a href=\"/privacy#retention\">privacy policy</a>.",
 
   "legal.terms.liability.title": "Liability",
   "legal.terms.liability.text": "To the extent the law allows, {operator} is not liable for any damage caused by using {app} or by not being able to use it. This includes wrong or missing values, routes or points of interest that are wrong or unsafe, decisions about your health, training or safety, and lost data. This does not limit liability for intent or gross negligence, or any other liability that the law does not allow to exclude.",

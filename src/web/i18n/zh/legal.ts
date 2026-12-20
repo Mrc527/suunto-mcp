@@ -56,6 +56,7 @@ export default {
 
   "legal.privacy.retention.title": "我们保留数据的时间",
   "legal.privacy.retention.account": "<strong>账户：</strong>直到你或管理员将其删除。",
+  "legal.privacy.retention.unused": "<strong>未连接 Suunto 的账户：</strong>如果本服务配置了邮件服务器，开通 {reminder} 天后仍未连接 Suunto 账户的账户会收到一封提醒邮件。如果 {notice} 天后仍未连接，会收到一封删除通知，账户将在该通知发出 {grace} 天后被删除。",
   "legal.privacy.retention.suunto": "<strong>Suunto 连接：</strong>直到你在 Suunto 账户页面将其移除，或删除你的账户。之后令牌会从此服务器上删除，并且 {app} 会请求 Suunto 结束该连接。连接时使用的一次性代码会在使用后删除，过期的代码会定期删除。",
   "legal.privacy.retention.request": "<strong>访问申请：</strong>如被拒绝则立即删除；如无人处理，则在 30 天后删除。写给管理员的留言会在申请获批时删除。有关某个申请的通知电子邮件会保留在管理员的邮箱中，直到管理员将其删除。",
   "legal.privacy.retention.sessions": "<strong>浏览器会话：</strong>直到你退出登录，最长 {lifetime}。",
@@ -163,6 +164,7 @@ export default {
 
   "legal.terms.end.title": "终止使用",
   "legal.terms.end.text": "你可以随时停止使用：在<a href=\"/account/security\">安全性</a>页面删除你的账户，你的数据将按照<a href=\"/privacy\">隐私政策</a>中所述的方式删除。如果你违反本条款，或者本服务终止，我们可能会暂停或删除你的账户。",
+  "legal.terms.end.unused": "未连接 Suunto 账户的账户会在通过电子邮件发送提醒和通知后被删除，详见<a href=\"/privacy#retention\">隐私政策</a>。",
 
   "legal.terms.liability.title": "责任",
   "legal.terms.liability.text": "在法律允许的范围内，对于因使用或无法使用 {app} 而造成的任何损害，{operator} 概不负责。这包括错误或缺失的数值，错误或不安全的路线或兴趣点，有关你的健康、训练或安全的决定，以及数据丢失。这不限制对故意或重大过失的责任，也不限制法律不允许排除的任何其他责任。",
