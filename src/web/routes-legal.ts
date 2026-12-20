@@ -12,6 +12,7 @@ import { html, type SafeHtml } from "./html.js";
 import { HTML_LANG, locale, t, th, tn, type MessageKey } from "./i18n/index.js";
 import { CONTACT_EMAIL, LEGAL_UPDATED, OPERATOR_NAME } from "./operator.js";
 import { LANGUAGE_COOKIE_DAYS, locals, PRE_CSRF_HOURS } from "./session.js";
+import { GRACE_DAYS, NOTICE_DAYS, REMINDER_DAYS } from "./unused-accounts.js";
 
 /** Suunto's website (the terms of use point to it). */
 const SUUNTO_URL = "https://www.suunto.com";
@@ -117,6 +118,7 @@ export function legalRoutes(ctx: WebContext): Router {
         title: "legal.privacy.retention.title",
         body: ul(
           "legal.privacy.retention.account",
+          ["legal.privacy.retention.unused", { reminder: REMINDER_DAYS, notice: NOTICE_DAYS, grace: GRACE_DAYS }],
           "legal.privacy.retention.suunto",
           "legal.privacy.retention.request",
           ["legal.privacy.retention.sessions", { lifetime: tn("legal.duration.days", settings.sessionTtlDays) }],
@@ -206,7 +208,7 @@ export function legalRoutes(ctx: WebContext): Router {
       },
       { id: "availability", title: "legal.terms.availability.title", body: p("legal.terms.availability.text") },
       { id: "administrator", title: "legal.terms.admin.title", body: p("legal.terms.admin.text") },
-      { id: "ending", title: "legal.terms.end.title", body: p("legal.terms.end.text") },
+      { id: "ending", title: "legal.terms.end.title", body: html`${p("legal.terms.end.text")}${p("legal.terms.end.unused")}` },
       { id: "liability", title: "legal.terms.liability.title", body: p("legal.terms.liability.text") },
       { id: "privacy", title: "legal.terms.privacy.title", body: p("legal.terms.privacy.text") },
       { id: "changes", title: "legal.terms.changes.title", body: p("legal.terms.changes.text") },

@@ -198,6 +198,16 @@ export default {
   "admin.throwaway.mail.mistake": "如果你的地址不是一次性地址，请回复此电子邮件，我们会进行核实。",
   "admin.throwaway.mail.ignore": "如果这不是你本人操作，可以忽略此电子邮件。",
 
+  "admin.unused.reminder.subject": "将你的 Suunto 账户连接到 {app}",
+  "admin.unused.reminder.none": "你在 {app} 上有一个账户，但还没有连接任何 Suunto 账户。没有连接，{app} 就无法向你的 AI 应用提供数据。",
+  "admin.unused.reminder.connect": "如需连接，请登录并在你的账户页面上点击“连接 Suunto”：",
+  "admin.unused.reminder.later": "未连接 Suunto 的账户会被删除。如果接下来 {days} 天内仍未连接，我们会再给你发一封邮件，账户将在那之后 {grace} 天被删除。",
+  "admin.unused.reminder.ignore": "如果你不再需要这个账户，可以忽略此电子邮件。",
+  "admin.unused.notice.subject": "你的 {app} 账户将于 {date} 被删除",
+  "admin.unused.notice.none": "你在 {app} 上的账户仍未连接任何 Suunto 账户，因此将于 {date} 被删除，为它存储的所有数据也会一并删除。",
+  "admin.unused.notice.keep": "如需保留，请在此之前登录并在你的账户页面上连接 Suunto：",
+  "admin.unused.notice.ignore": "如果你不需要这个账户，无需进行任何操作。",
+
   // 发给某人的密码重置电子邮件（纯文本，使用其账户的语言）
   "admin.recoveryMail.subject": "重置你的 {app} 密码",
   "admin.recoveryMail.hello": "你好，",

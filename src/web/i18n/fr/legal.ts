@@ -56,6 +56,7 @@ export default {
 
   "legal.privacy.retention.title": "Durée de conservation",
   "legal.privacy.retention.account": "<strong>Compte :</strong> jusqu'à ce que vous le supprimiez, ou que l'administrateur le supprime.",
+  "legal.privacy.retention.unused": "<strong>Comptes sans connexion Suunto :</strong> si ce service dispose d'un serveur de messagerie, un compte auquel aucun compte Suunto n'est connecté {reminder} jours après son ouverture reçoit un rappel par e-mail. Si aucun n'est connecté {notice} jours plus tard, il reçoit un avis de suppression, et le compte est supprimé {grace} jours après cet avis.",
   "legal.privacy.retention.suunto": "<strong>Connexion Suunto :</strong> jusqu'à ce que vous la supprimiez sur la page Compte Suunto ou que vous supprimiez votre compte. Les jetons sont alors supprimés de ce serveur, et {app} demande à Suunto de mettre fin à la connexion. Un code à usage unique utilisé pendant la connexion est supprimé dès qu'il a servi, et les codes expirés sont supprimés régulièrement.",
   "legal.privacy.retention.request": "<strong>Demandes d'accès :</strong> supprimées immédiatement en cas de refus, et après 30 jours si personne n'y répond. Le message à l'administrateur est supprimé lorsque la demande est approuvée. Un e-mail de notification concernant une demande reste dans la boîte aux lettres de l'administrateur jusqu'à ce qu'il le supprime.",
   "legal.privacy.retention.sessions": "<strong>Sessions de navigateur :</strong> jusqu'à ce que vous vous déconnectiez, pendant {lifetime} au plus.",
@@ -163,6 +164,7 @@ export default {
 
   "legal.terms.end.title": "Fin de l'utilisation",
   "legal.terms.end.text": "Vous pouvez arrêter à tout moment : supprimez votre compte sur la page <a href=\"/account/security\">Sécurité</a>, et vos données seront supprimées comme décrit dans la <a href=\"/privacy\">politique de confidentialité</a>. Nous pouvons suspendre ou supprimer votre compte si vous ne respectez pas ces conditions, ou lorsque le service prend fin.",
+  "legal.terms.end.unused": "Un compte auquel aucun compte Suunto n'est connecté est supprimé après un rappel et un avis par e-mail, comme décrit dans la <a href=\"/privacy#retention\">politique de confidentialité</a>.",
 
   "legal.terms.liability.title": "Responsabilité",
   "legal.terms.liability.text": "Dans la mesure permise par la loi, {operator} n'est pas responsable des dommages causés par l'utilisation de {app} ou par l'impossibilité de l'utiliser. Cela inclut les valeurs erronées ou manquantes, les itinéraires ou points d'intérêt faux ou dangereux, les décisions concernant votre santé, votre entraînement ou votre sécurité, et les pertes de données. Cela ne limite pas la responsabilité en cas de faute intentionnelle ou de négligence grave, ni toute autre responsabilité que la loi ne permet pas d'exclure.",

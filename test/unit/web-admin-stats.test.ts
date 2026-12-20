@@ -224,11 +224,21 @@ describe("usage statistics", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "suunto-stats-"));
     try {
       const old = openDatabase(dir);
-      // The schema of the version before migration 3: without the time index, the reset table and later tables.
-      old.exec("DROP INDEX activity_at; DROP TABLE password_resets; DROP TABLE mcp_subscriptions; PRAGMA user_version = 2;");
+      // The schema of the version before migration 3: without the time index, the reset table and later additions.
+      old.exec(
+        "DROP INDEX activity_at; DROP TABLE password_resets; DROP TABLE mcp_subscriptions; ALTER TABLE users DROP COLUMN approved_at; ALTER TABLE users DROP COLUMN unused_reminder_at; ALTER TABLE users DROP COLUMN unused_notice_at; PRAGMA user_version = 2;",
+      );
+      // An ordinary account, a waiting request, and one an older version enabled with pending = 1 left.
+      old.exec(`INSERT INTO users (id, email, password_hash, created_at, pending, disabled) VALUES
+        ('ok', 'ok@x', 'h', 1000, 0, 0), ('wait', 'wait@x', 'h', 2000, 1, 1), ('legacy', 'legacy@x', 'h', 3000, 1, 0)`);
       old.close();
       const db = openDatabase(dir);
-      expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(5);
+      expect((db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version).toBe(6);
+      expect(db.prepare("SELECT id, approved_at FROM users ORDER BY id").all().map((r) => ({ ...r }))).toEqual([
+        { id: "legacy", approved_at: 3000 },
+        { id: "ok", approved_at: 1000 },
+        { id: "wait", approved_at: null },
+      ]);
       expect((db.prepare("PRAGMA index_list(activity)").all() as { name: string }[]).map((r) => r.name)).toContain("activity_at");
       expect((db.prepare("SELECT COUNT(*) AS n FROM password_resets").get() as { n: number }).n).toBe(0);
       expect((db.prepare("SELECT COUNT(*) AS n FROM mcp_subscriptions").get() as { n: number }).n).toBe(0);

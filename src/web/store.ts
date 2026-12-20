@@ -195,6 +195,31 @@ const SERVICE_UPDATED = "service_updated_at = MAX(?, COALESCE(service_updated_at
 
 type Row = Record<string, unknown>;
 
+/** See Store.listUnusedAccounts. */
+const UNUSED =
+  "is_admin = 0 AND demo = 0 AND disabled = 0 AND service_enc IS NULL AND service_updated_at IS NULL AND approved_at IS NOT NULL";
+/** When each step of the unused-account countdown is due; `?` is the cut-off time. */
+const UNUSED_DUE = {
+  reminder: "unused_reminder_at IS NULL AND approved_at <= ?",
+  notice: "unused_notice_at IS NULL AND unused_reminder_at <= ?",
+  delete: "unused_notice_at <= ?",
+} as const;
+
+/**
+ * SET clauses that restart the unused-account countdown (from the bound time) when `was` held
+ * before the update, so an old notice never deletes an account that just became eligible again.
+ */
+function restartUnused(was: string): string {
+  return `approved_at = CASE WHEN ${was} THEN ? ELSE approved_at END,
+    unused_reminder_at = CASE WHEN ${was} THEN NULL ELSE unused_reminder_at END,
+    unused_notice_at = CASE WHEN ${was} THEN NULL ELSE unused_notice_at END`;
+}
+
+/** An account that never connected Suunto, with when its deletion notice went out. */
+export interface UnusedAccount extends User {
+  noticeAt?: number;
+}
+
 export interface ActivityEntry {
   id: number;
   at: number;
@@ -265,9 +290,9 @@ export class Store {
     const id = randomUUID();
     this.db
       .prepare(
-        "INSERT INTO users (id, email, password_hash, is_admin, disabled, pending, request_note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO users (id, email, password_hash, is_admin, disabled, pending, request_note, created_at, approved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       )
-      .run(id, email.trim().toLowerCase(), passwordHash, isAdmin ? 1 : 0, request ? 1 : 0, request ? 1 : 0, request ? request.note : null, now());
+      .run(id, email.trim().toLowerCase(), passwordHash, isAdmin ? 1 : 0, request ? 1 : 0, request ? 1 : 0, request ? request.note : null, now(), request ? null : now());
     return this.getUser(id)!;
   }
 
@@ -321,7 +346,9 @@ export class Store {
 
   /** Approve an access request. Returns false when the account is not waiting for approval. */
   approveAccessRequest(id: string): boolean {
-    const res = this.db.prepare("UPDATE users SET pending = 0, disabled = 0, request_note = NULL WHERE id = ? AND pending = 1 AND disabled = 1").run(id);
+    const res = this.db
+      .prepare("UPDATE users SET pending = 0, disabled = 0, request_note = NULL, approved_at = ? WHERE id = ? AND pending = 1 AND disabled = 1")
+      .run(now(), id);
     return Number(res.changes) === 1;
   }
 
@@ -404,14 +431,22 @@ export class Store {
   /** A demo account is never made an administrator. */
   setAdmin(id: string, isAdmin: boolean): void {
     if (isAdmin) this.db.prepare("UPDATE users SET is_admin = 1 WHERE id = ? AND demo = 0").run(id);
-    else this.db.prepare("UPDATE users SET is_admin = 0 WHERE id = ?").run(id);
+    // A former administrator starts the unused-account countdown anew (as in setDisabled).
+    else this.db.prepare(`UPDATE users SET is_admin = 0, ${restartUnused("is_admin = 1")} WHERE id = ?`).run(now(), id);
   }
 
   setDisabled(id: string, disabled: boolean): void {
     transaction(this.db, () => {
       // Enabling an account that waits for approval approves it.
       if (disabled) this.db.prepare("UPDATE users SET disabled = 1 WHERE id = ?").run(id);
-      else this.db.prepare("UPDATE users SET disabled = 0, pending = 0, request_note = NULL WHERE id = ?").run(id);
+      // A disabled account that is enabled again starts the unused-account countdown anew, so it
+      // is never deleted on a notice it got before it was disabled.
+      else
+        this.db
+          .prepare(
+            `UPDATE users SET disabled = 0, pending = 0, request_note = NULL, ${restartUnused("disabled = 1")} WHERE id = ?`,
+          )
+          .run(now(), id);
       if (disabled) {
         this.db.prepare("DELETE FROM sessions WHERE user_id = ?").run(id);
         this.db.prepare("UPDATE oauth_tokens SET revoked = 1 WHERE user_id = ?").run(id);
@@ -425,6 +460,44 @@ export class Store {
   deleteUser(id: string): void {
     this.db.prepare("DELETE FROM users WHERE id = ?").run(id);
     this.db.prepare("DELETE FROM suunto_calls WHERE user_id = ?").run(id);
+  }
+
+  /**
+   * Usable, ordinary accounts that never had a Suunto connection: service_updated_at is set by
+   * every save or removal of one, so it is NULL only for accounts that never connected.
+   * Administrators, demo and disabled accounts are never counted as unused.
+   */
+  listUnusedAccounts(stage: "reminder" | "notice" | "delete", before: number, limit: number): UnusedAccount[] {
+    const rows = this.db.prepare(`SELECT * FROM users WHERE ${UNUSED} AND ${UNUSED_DUE[stage]} ORDER BY approved_at LIMIT ?`).all(before, limit) as Row[];
+    return rows.map((r) => ({ ...toUser(r), ...(r.unused_notice_at != null ? { noticeAt: Number(r.unused_notice_at) } : {}) }));
+  }
+
+  /** Whether the step is still due for the account (re-checked right before its e-mail goes out). */
+  isUnusedDue(id: string, stage: "reminder" | "notice", before: number): boolean {
+    return this.db.prepare(`SELECT 1 FROM users WHERE id = ? AND ${UNUSED} AND ${UNUSED_DUE[stage]}`).get(id, before) !== undefined;
+  }
+
+  /**
+   * Record that the reminder or the deletion notice went out, only if that step is still due: a
+   * countdown restarted while the e-mail was sending must not keep a notice that leads to deletion.
+   */
+  markUnusedMail(id: string, stage: "reminder" | "notice", at: number, before: number): boolean {
+    const column = stage === "reminder" ? "unused_reminder_at" : "unused_notice_at";
+    const sql = `UPDATE users SET ${column} = ? WHERE id = ? AND ${UNUSED} AND ${UNUSED_DUE[stage]}`;
+    return Number(this.db.prepare(sql).run(at, id, before).changes) === 1;
+  }
+
+  /**
+   * Delete an account that is still unused and got its deletion notice at `noticeBefore` or
+   * earlier. Checked in the same statement, so a Suunto connection made meanwhile keeps it.
+   */
+  deleteUnusedAccount(id: string, noticeBefore: number): boolean {
+    return transaction(this.db, () => {
+      const res = this.db.prepare(`DELETE FROM users WHERE id = ? AND ${UNUSED} AND unused_notice_at <= ?`).run(id, noticeBefore);
+      if (Number(res.changes) !== 1) return false;
+      this.db.prepare("DELETE FROM suunto_calls WHERE user_id = ?").run(id);
+      return true;
+    });
   }
 
   countAdmins(): number {
